@@ -114,7 +114,15 @@ export async function renderReportImage(spec: ReportSpec): Promise<Blob> {
     const height = host.scrollHeight;
     const scale = Math.min(3, Math.sqrt(MAX_PIXELS / Math.max(1, width * height)));
     const { default: html2canvas } = await import("html2canvas");
-    const canvas = await html2canvas(host, { backgroundColor: "#eef2f7", scale, width, height, windowWidth: width, windowHeight: height, logging: false });
+    // Temas criados pela equipe usam cores oklch(), que o html2canvas nao entende ("unsupported color function"):
+    // a copia que ele desenha fica sem tema (a imagem usa so as cores fixas acima, entao nao muda nada nela).
+    const onclone = (clone: Document) => {
+      const root = clone.documentElement;
+      delete root.dataset.palette;
+      root.removeAttribute("style");
+      root.dataset.theme = "light";
+    };
+    const canvas = await html2canvas(host, { backgroundColor: "#eef2f7", scale, width, height, windowWidth: width, windowHeight: height, logging: false, onclone });
     const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
     if (!blob) throw new Error("Nao foi possivel gerar a imagem.");
     return blob;
