@@ -661,7 +661,7 @@ export function CallsPage({ status, title, assignedOnly = false, unassignedOnly 
               </div>
             )}
           </div>
-          <div className="cq-filters-grid">
+          <div className={`cq-filters-grid${closedView ? " has-materials" : ""}`}>
             <FilterField label="Área" active={areaFilter !== "Todas"}>
               <select value={areaFilter} onChange={(event) => setAreaFilter(event.target.value as AreaFilter)}><option value="Todas">Todas as áreas</option><option value="SP">SP</option><option value="GRU">GRU</option><option value="ALTO_TIETE">Alto Tietê</option><option value="ABC">ABC</option></select>
             </FilterField>
@@ -675,7 +675,7 @@ export function CallsPage({ status, title, assignedOnly = false, unassignedOnly 
               <select value={oltFilter} onChange={(event) => setOltFilter(event.target.value)}><option value="Todas">Todas as OLTs</option>{olts.map((olt) => <option key={olt} value={olt}>{olt}</option>)}</select>
             </FilterField>
             {closedView && <FilterField label="Materiais" active={materialsFilter !== "Todos"}>
-              <select value={materialsFilter} onChange={(event) => setMaterialsFilter(event.target.value as "Todos" | "com" | "sem")}><option value="Todos">Todos</option><option value="sem">Sem baixa de materiais</option><option value="com">Com baixa de materiais</option></select>
+              <select value={materialsFilter} onChange={(event) => setMaterialsFilter(event.target.value as "Todos" | "com" | "sem")}><option value="Todos">Todos</option><option value="sem">Sem baixa</option><option value="com">Com baixa</option></select>
             </FilterField>}
             <FilterField label={closedView ? "Encerrados de" : "Abertos de"} active={Boolean(dateRange.from)}>
               <input type="date" value={dateRange.from} max={dateRange.to || undefined} onChange={(event) => setDateRange({ ...dateRange, from: event.target.value })} />

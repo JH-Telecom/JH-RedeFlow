@@ -269,3 +269,17 @@
 /* Finalizados: com ou sem baixa de materiais (01/12/2026). */
 .cq-materials { display: block; width: fit-content; margin-top: 4px; padding: 1px 7px; border-radius: 999px; background: #fff3dc; color: #7a4a00; font-size: 11px; font-weight: 700; }
 .cq-materials.is-ok { background: #e3f6ec; color: #137a4b; }
+
+/* Finalizados com o filtro Materiais (01/12/2026): 7 campos numa linha e o resumo (resultados, Limpar, Salvar) na linha
+   de baixo, alinhado a direita. Antes o resumo caia numa coluna estreita e vazava para a esquerda. */
+@media (min-width: 1181px) {
+  .cq-filters-grid.has-materials { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .cq-filters-grid.has-materials .cq-filters-summary { grid-column: 1 / -1; }
+}
+@media (min-width: 1600px) {
+  .cq-filters-grid.has-materials { grid-template-columns: minmax(0, .8fr) repeat(3, minmax(0, 1fr)) minmax(0, .8fr) repeat(2, minmax(0, .85fr)); }
+}
+/* Celular: o resumo dos filtros quebra a linha (o "Salvar estes filtros" passava da borda). */
+@media (max-width: 760px) {
+  .cq-filters-summary { flex-wrap: wrap; white-space: normal; row-gap: 6px; }
+}
