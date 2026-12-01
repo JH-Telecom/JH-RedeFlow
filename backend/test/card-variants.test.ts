@@ -87,3 +87,34 @@ test('evento de recibo com Chat no nivel do evento informa o grupo', () => {
   const parsed = parseIncomingMessage({ type: 'ReadReceipt', event: { Chat: '120363183251501300@g.us', Sender: '5511999999999@s.whatsapp.net', IsGroup: true } });
   assert.equal(parsed.chatId, '120363183251501300@g.us');
 });
+
+// 01/12/2026: card com o negrito escapado ("\*- Tarefa OFS:\* ...") nao achava a ordem e gravava o BDESK como "\ 692851".
+test('card with escaped markdown asterisks reads the order, BDESK and fields', () => {
+  const card = String.raw`⚠️ VALIDAR COM NOC ACESSO⚠️
+
+OLT VIP-GZ2-SPO-OHW-03
+SLOT 5; PON 5 e 1 || 61 afetados
+
+\*Evento Identificado\*
+
+\*- OLT:\* VIP-GZ2-SPO-OHW-03
+
+\*- SLOT/PON:\* 05/05, 05/01
+
+\*- Tipo de falha:\* Total
+
+\*- Data/Hora do Evento:\* 01/12/2026 12:18
+
+\*- Contrato(s) Exemplo(s):\* 4511803 | 6195185
+
+\*- Afetados:\* 53
+
+\*- BDESK:\* 692851
+
+\*- Tarefa OFS:\* 610130211470102`;
+  const analysis = analyzeOperationalMessage(card);
+  assert.equal(analysis.eh_acionamento, true);
+  assert.deepEqual([analysis.office_track, analysis.bdesk, analysis.olt, analysis.afetados, analysis.data_hora_evento], ['610130211470102', '692851', 'VIP-GZ2-SPO-OHW-03', 53, '01/12/2026 12:18']);
+  assert.deepEqual(analysis.slot_pon, ['05/05', '05/01']);
+  assert.deepEqual([extractOperationalData(card).orderNumber, extractOperationalData(card).bdesk], ['610130211470102', '692851']);
+});

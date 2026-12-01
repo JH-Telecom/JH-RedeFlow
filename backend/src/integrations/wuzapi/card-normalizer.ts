@@ -63,6 +63,9 @@ function normalizeLine(rawLine: string) {
 export function normalizeCardText(text: string) {
   if (!text) return '';
   let normalized = text.normalize('NFC').replace(ZERO_WIDTH, '').replace(/ /g, ' ').replace(/\r\n?/g, '\n').replace(/：/g, ':');
+  // Markdown escapado (01/12/2026): card copiado de outro lugar chega com "\*- Tarefa OFS:\* 6101..."; a barra antes do
+  // *, _, ~, ` ou - escondia o rotulo e a ordem nao era lida (BDESK saia como "\ 692851").
+  normalized = normalized.replace(/\\([*_~`-])/g, '$1');
   // Tipo do card escrito de outras formas
   normalized = normalized
     .replace(/\bNOC\s*[-_.\/]?\s*(ACESSO|TX)S?\b/gi, (_match, kind: string) => `NOC ${kind.toUpperCase()}`)

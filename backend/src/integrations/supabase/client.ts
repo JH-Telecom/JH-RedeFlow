@@ -20,8 +20,11 @@ function refreshStoredAnalysis(originalMessage: string, analysis: Partial<Activa
     office_track: analysis.office_track || fresh.office_track || null,
     os_ot: analysis.os_ot || fresh.os_ot || null,
     data_hora_evento: analysis.data_hora_evento || fresh.data_hora_evento || null,
+    // Card com markdown escapado (01/12/2026) gravou o BDESK como "\ 692851": relido, vem limpo.
+    bdesk: analysis.bdesk && !analysis.bdesk.includes('\\') ? analysis.bdesk : fresh.bdesk || analysis.bdesk || null,
   };
 }
+const cleanBdesk = (value: unknown, fallback?: string | null) => (typeof value === 'string' && value.includes('\\') ? fallback || value.replace(/[\\\s]+/g, '') : value);
 
 let adminClient: SupabaseClient | null = null;
 let authClient: SupabaseClient | null = null;
@@ -726,6 +729,7 @@ export async function listSupabaseActivations(status?: ActivationStatus, limit?:
       const order = (analysis as Partial<ActivationAnalysis>).office_track || (analysis as Partial<ActivationAnalysis>).os_ot;
       if (order) Object.assign(extractedData, { orderNumber: order, officeTrack: order });
     }
+    if (row.status === 'Pendente' && extractedData.bdesk) extractedData.bdesk = cleanBdesk(extractedData.bdesk, (analysis as Partial<ActivationAnalysis>)?.bdesk);
     activations.push({ id: row.id, source: row.source, originalMessage: row.original_message, receivedAt: row.received_at, status: row.status as ActivationStatus, decisionBy: row.decision_by || undefined, decisionAt: row.decision_at || undefined, createdCallId: row.created_call_id || undefined, rejectionReason: row.rejection_reason || undefined, extractedData: extractedData as Record<string, string>, analysis: analysis as ActivationAnalysis | undefined });
   }
   return activations;
@@ -765,7 +769,7 @@ export async function decideSupabaseActivation(id: string, decision: 'Aceito' | 
     const olt = structured.olt || value('olt');
     const callInput = {
       order_number: orderNumber,
-      bdesk: structured.bdesk || value('bdesk') || '',
+      bdesk: structured.bdesk || String(cleanBdesk(value('bdesk')) || '') || '',
       office_track: structured.office_track || structured.os_ot || value('officeTrack') || '',
       client: value('client') || 'Cliente nao identificado',
       type: structured.tipo_registro || value('type') || 'Acionamento',
