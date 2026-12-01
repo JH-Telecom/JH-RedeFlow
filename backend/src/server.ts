@@ -1204,7 +1204,7 @@ app.get('/api/chamados/:id/materiais', auth, requirePermission('calls.view'), as
     if (!call) return response.status(404).json({ message: 'Chamado nao encontrado.' });
     const refs = [...new Set([call.bdesk, call.orderNumber].map((value) => String(value ?? '').trim()).filter(Boolean))];
     const tokens = new Set(refs.flatMap(orderRefTokens));
-    const rows = (await materialUsageForOrders(refs, false)).filter((row) => orderRefTokens(row.orderRef).some((token) => tokens.has(token)));
+    const rows = (await materialUsageForOrders([...refs, ...tokens], false)).filter((row) => orderRefTokens(row.orderRef).some((token) => tokens.has(token)));
     return response.json({ rows, orderRef: call.bdesk || call.orderNumber });
   } catch (error) { return response.status(500).json({ message: error instanceof Error ? error.message : 'Nao foi possivel carregar os materiais.' }); }
 });
@@ -2506,6 +2506,15 @@ app.post('/api/integrations/wuzapi/webhook', async (request, response) => {
   if (message.chatId && message.isGroup === true) recordWuzApiGroupSighting(message);
   // Materiais (TESTE, 01/12/2026): card de baixa no grupo de teste lanca os materiais nos chamados de teste. Vem antes
   // do filtro de grupos e nao vira acionamento nem nota de chamado real.
+  // Materiais (PRODUCAO, 01/12/2026): card de baixa no grupo de validacoes lanca no Consumo de materiais real (so chamado
+  // do nosso sistema). Se o grupo tambem for de acionamentos, o relatorio continua indo para as notas do chamado.
+  if (message.isGroup === true && message.chatId === materialsChat && message.message?.trim() && (isClosingReport(message.message) || isMaterialsCard(message.message))) {
+    const result = await processMaterialsCard(message.message, false);
+    if (activationGroupIds.includes(message.chatId) && isClosingReport(message.message)) {
+      await closingReportResult(message.message, analyzeOperationalMessage(message), (decision) => console.log(`[WuzAPI] grupo ${message.chatId}: ${decision}`)).catch((error) => console.warn(`[WuzAPI] relatorio nao anotado: ${error instanceof Error ? error.message : error}`));
+    }
+    return response.status(202).json({ status: 'materials', ...result });
+  }
   if (message.isGroup === true && message.chatId === materialsTestChat && message.message?.trim() && (isClosingReport(message.message) || isMaterialsCard(message.message))) {
     const result = await processMaterialsCard(message.message, true);
     return response.status(202).json({ status: 'materials_test', ...result });
@@ -2532,6 +2541,9 @@ app.post('/api/integrations/wuzapi/webhook', async (request, response) => {
 // ---------- Consumo de materiais (01/12/2026): aba CONSUMO REDE EXTERNA da planilha no sistema ----------
 // Ver: quem ve chamados. Lancar/editar: quem edita chamados. Importar a planilha e a automacao em TESTE: quem gerencia.
 const materialsTestChat = process.env.WUZAPI_MATERIALS_TEST_CHAT?.trim() || OLT_NOTICE_TEST_CHAT;
+// Grupo "VIP - Validação Eventos" (baixas dos tecnicos): WUZAPI_MATERIALS_CHAT troca; "off" desliga a automacao real.
+const materialsChatSetting = process.env.WUZAPI_MATERIALS_CHAT?.trim() || '120363028742968831@g.us';
+const materialsChat = materialsChatSetting.toLowerCase() === 'off' ? '' : materialsChatSetting;
 const materialLine = z.object({ technician: z.string().trim().max(160).default(''), usedOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullish().transform((value) => value || null), orderRef: z.string().trim().max(120).default(''), material: z.string().trim().min(1).max(200), quantity: z.string().trim().max(60).default(''), note: z.string().trim().max(300).optional() });
 const materialsFail = (response: Response, error: unknown, fallback: string) => response.status(500).json({ message: error instanceof Error ? error.message : fallback });
 app.get('/api/materiais/catalogo', auth, requirePermission('calls.view'), async (_request, response) => {
@@ -2568,26 +2580,44 @@ app.post('/api/materiais/importar', auth, requirePermission('settings.manage'), 
 });
 
 // Automacao (TESTE): card de baixa -> BDESK -> chamado de teste -> materiais lancados como "automatico".
+// Card de baixa -> BDESK -> chamado -> materiais lancados como "automatico" (01/12/2026).
+//   - Producao (grupo de validacoes): so chamado do nosso sistema; se o mesario ja lancou a ordem (manual ou planilha),
+//     nao duplica; card reenviado troca os lancamentos automaticos da ordem.
+//   - Teste (grupo de teste): chamado do sistema ou de teste (900101...), lancamentos marcados como teste.
 async function processMaterialsCard(text: string, isTest: boolean) {
+  const kind = isTest ? 'materials_test' as const : 'materials' as const;
   const catalog = await listMaterialCatalog();
   const { card, items, method } = await materialsFromCard(text, catalog);
   const excerpt = text.trim().slice(0, 1500);
   if (!card.bdesk) {
-    await recordIntegrationEvent('materials_test', false, 'Card de baixa sem número de BDESK', { text: excerpt }).catch(() => undefined);
+    await recordIntegrationEvent(kind, false, 'Card de baixa sem número de BDESK', { text: excerpt }).catch(() => undefined);
     return { ok: false, message: 'Card de baixa sem número de BDESK.' };
   }
-  // So chamado do nosso sistema (01/12/2026): no grupo tambem tem baixa da equipe de MOP da Giga, que nao e nossa.
-  // No teste vale tambem o chamado de teste (900101...). Os lancamentos do teste ficam marcados como teste.
+  // So chamado do nosso sistema: no grupo tambem tem baixa da equipe de MOP da Giga, que nao e nossa.
   const order = isTest ? (await listMaterialTestOrders()).find((item) => item.orderRef === card.bdesk) : undefined;
   const call = order ? undefined : (await listCalls()).find((item) => item.status !== 'Cancelado' && [...orderRefTokens(item.bdesk), ...orderRefTokens(item.orderNumber)].includes(card.bdesk!));
   if (!order && !call) {
-    await recordIntegrationEvent('materials_test', false, `BDESK ${card.bdesk} não é chamado do sistema (ignorado)`, { bdesk: card.bdesk, items, method, technician: card.technician, text: excerpt }).catch(() => undefined);
+    await recordIntegrationEvent(kind, false, `BDESK ${card.bdesk} não é chamado do sistema (ignorado)`, { bdesk: card.bdesk, items, method, technician: card.technician, text: excerpt }).catch(() => undefined);
     return { ok: false, message: `BDESK ${card.bdesk} não é chamado do sistema: ignorado (pode ser da equipe de MOP da Giga).` };
   }
-  await deleteAutomaticUsage(card.bdesk, isTest);
-  const rows = await addMaterialUsage(items.map((item) => ({ technician: order?.technician || call?.technicianName || card.technician || '', usedOn: toOperationalDate(), orderRef: card.bdesk!, material: item.material, quantity: item.quantity, source: 'automatico' as const, note: `Card de baixa (${method === 'ia' ? 'IA' : 'regras'})` })), 'Automação (card de baixa)', isTest);
-  const summary = items.length ? `BDESK ${card.bdesk}: ${items.length} material(is) lançado(s) (${method === 'ia' ? 'IA' : 'regras'})` : `BDESK ${card.bdesk}: card lido, mas nenhum material reconhecido`;
-  await recordIntegrationEvent('materials_test', items.length > 0, summary, { bdesk: card.bdesk, callId: call?.id ?? null, orderNumber: call?.orderNumber ?? null, items, method, technician: card.technician, cableFibers: card.cableFibers, fusions: card.fusions, text: excerpt }).catch(() => undefined);
+  const base = { bdesk: card.bdesk, callId: call?.id ?? null, orderNumber: call?.orderNumber ?? null, items, method, technician: card.technician, cableFibers: card.cableFibers, fusions: card.fusions, text: excerpt };
+  if (!isTest && call) {
+    const refs = [...new Set([call.bdesk, call.orderNumber, card.bdesk].map((value) => String(value ?? '').trim()).filter(Boolean))];
+    const tokens = new Set(refs.flatMap(orderRefTokens));
+    const manual = (await materialUsageForOrders([...refs, ...tokens], false)).filter((row) => row.source !== 'automatico' && orderRefTokens(row.orderRef).some((token) => tokens.has(token)));
+    if (manual.length) {
+      const summary = `BDESK ${card.bdesk}: o mesário já lançou os materiais (${manual.length} item(ns)); a baixa do grupo não foi lançada`;
+      await recordIntegrationEvent(kind, true, summary, base).catch(() => undefined);
+      return { ok: true, message: summary, rows: 0 };
+    }
+  }
+  // Referencia como esta no chamado (BDESK ou OS que bateu), para o chamado achar os materiais dele.
+  const orderRef = call ? (orderRefTokens(call.bdesk).includes(card.bdesk) ? call.bdesk : call.orderNumber) : card.bdesk;
+  await deleteAutomaticUsage(orderRef, isTest);
+  const usedOn = toOperationalDate(call?.executedAt || undefined);
+  const rows = await addMaterialUsage(items.map((item) => ({ technician: order?.technician || call?.technicianName || card.technician || '', usedOn, orderRef, material: item.material, quantity: item.quantity, source: 'automatico' as const, note: `Card de baixa (${method === 'ia' ? 'IA' : 'regras'})` })), 'Automação (card de baixa)', isTest);
+  const summary = items.length ? `BDESK ${card.bdesk}${call ? ` (${call.orderNumber})` : ''}: ${items.length} material(is) lançado(s) (${method === 'ia' ? 'IA' : 'regras'})` : `BDESK ${card.bdesk}: card lido, mas nenhum material reconhecido`;
+  await recordIntegrationEvent(kind, items.length > 0, summary, base).catch(() => undefined);
   console.log(`[Materiais${isTest ? ' TESTE' : ''}] ${summary}`);
   return { ok: items.length > 0, message: summary, rows: rows.length };
 }

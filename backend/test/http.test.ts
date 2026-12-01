@@ -1141,6 +1141,39 @@ test('materials: only cards of calls in our system are taken; real launches mark
   await fetch(`${baseUrl}/api/materiais/teste/limpar`, { method: 'POST', headers });
 });
 
+test('materials in production: a closing card in the validation group fills the real consumption once and never duplicates a manual launch', async () => {
+  const session = await (await fetch(`${baseUrl}/api/auth/login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: 'admin@jhtelecom.com', password: 'RedeFlow@2026' }) })).json() as { token: string };
+  const headers = { 'content-type': 'application/json', authorization: `Bearer ${session.token}` };
+  const send = async (id: string, text: string) => {
+    const body = JSON.stringify({ jsonData: JSON.stringify({ type: 'Message', event: { Info: { ID: id, Chat: '120363028742968831@g.us', Sender: '551188888888@s.whatsapp.net', IsGroup: true }, Message: { conversation: text } } }) });
+    return await (await fetch(`${baseUrl}/api/integrations/wuzapi/webhook?token=test-webhook-token`, { method: 'POST', headers: { 'content-type': 'application/json' }, body })).json() as { status?: string; ok?: boolean; message?: string; rows?: number };
+  };
+  const card = (bdesk: string) => `BDESK: ${bdesk}\n✅ TÉCNICO: Teste\n✅ CAUSA: carga alta\n✅ TRATATIVA : lançado cabo\n✅ MATERIAIS UTILIZADOS:\n120 mts d cb d 12\n✅ CABO MANUSEADO: 12\n✅ QUANTIDADE DE FUSÃO: 4`;
+  const calls = (await (await fetch(`${baseUrl}/api/chamados?pageSize=100`, { headers })).json() as { calls: { id: string; bdesk: string; orderNumber: string; hasMaterials?: boolean }[] }).calls;
+  const free = calls.filter((call) => /\d{4,}/.test(call.bdesk || call.orderNumber || '') && !call.hasMaterials);
+  assert.ok(free.length >= 2, 'precisa de dois chamados com BDESK numerico sem materiais');
+  const ref = (call: { bdesk: string; orderNumber: string }) => (call.bdesk || call.orderNumber).match(/\d{4,}/)![0];
+  const first = await send('materials-prod-1', card(ref(free[0])));
+  assert.equal(first.status, 'materials');
+  assert.equal(first.rows, 2);
+  const again = await send('materials-prod-2', card(ref(free[0])));
+  assert.equal(again.rows, 2);
+  const rows = (await (await fetch(`${baseUrl}/api/chamados/${free[0].id}/materiais`, { headers })).json() as { rows: { material: string; quantity: string; source: string; isTest: boolean }[] }).rows;
+  assert.deepEqual(rows.map((row) => `${row.quantity} ${row.material} ${row.source} ${row.isTest}`).sort(), ['120 CABO OPTICO TS AS80 12FO automatico false', '4 PROTETOR EMENDA TERMOCONTRATIL automatico false']);
+  const withMaterials = (await (await fetch(`${baseUrl}/api/chamados?pageSize=100&materiais=com`, { headers })).json() as { calls: { id: string }[] }).calls;
+  assert.equal(withMaterials.some((call) => call.id === free[0].id), true);
+  // Mesario ja lancou: a baixa do grupo nao duplica.
+  await fetch(`${baseUrl}/api/materiais`, { method: 'POST', headers, body: JSON.stringify({ linhas: [{ technician: 'Mesario', usedOn: '2026-12-01', orderRef: free[1].bdesk || free[1].orderNumber, material: 'ALCOOL ISOPROPILICO LT', quantity: '1' }] }) });
+  const skipped = await send('materials-prod-3', card(ref(free[1])));
+  assert.equal(skipped.rows, 0);
+  assert.match(skipped.message || '', /mesário já lançou/);
+  const mop = await send('materials-prod-4', card('9998887'));
+  assert.equal(mop.ok, false);
+  // Card de acionamento no mesmo grupo nao e baixa: segue o caminho normal (nao vira material).
+  const activation = await send('materials-prod-5', '⚠️VALIDAR COM NOC ACESSO⚠️\n- OLT: VIP-SMT-SPO-OHW-01\n- SLOT/PON: 03/14\n- BDESK: 692584');
+  assert.notEqual(activation.status, 'materials');
+});
+
 test('OFS collector export updates the daily panel and the OFS status of matching calls', async () => {
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
   const ofsDate = `${today.slice(8, 10)}/${today.slice(5, 7)}/${today.slice(2, 4)}`;
