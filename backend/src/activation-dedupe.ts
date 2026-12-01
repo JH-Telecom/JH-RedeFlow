@@ -32,7 +32,8 @@ export function findDuplicateCall<T extends Pick<Call, 'id' | 'status' | 'orderN
 export function isClosingReport(text: string) {
   const normalized = String(text ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase();
   if (/VALIDAR\s+COM\s+NOC|TAREFA\s+(?:OFS|OFFICE)|EVENTO\s+IDENTIFICADO|EVENTO\s+BACKBONE|ACIONAMENTO\s+FIELD/.test(normalized)) return false;
-  const markers = [/TRATATIVA\s+REALIZADA/, /CAUSA\s+DA\s+FALHA/, /MATERIA(?:L|IS)\s+UTILIZAD/, /QUANTIDADE\s+DE\s+FUS/, /CABO\s+MANUSEADO/, /CAUSA\s+RAIZ/];
+  // 01/12/2026: tambem o formato "RESUMO DA BAIXA" (Qtd. fusão / Cabos manuseados / Tipo de cabo).
+  const markers = [/TRATATIVA\s+REALIZADA/, /CAUSA\s+DA\s+FALHA/, /MATERIA(?:L|IS)\s+UTILIZAD/, /QUANTIDADE\s+DE\s+FUS/, /CABOS?\s+MANUSEAD/, /CAUSA\s+RAIZ/, /RESUMO\s+DA\s+BAIXA/, /QTD\.?\s*(?:DE\s*)?FUS/];
   return markers.filter((marker) => marker.test(normalized)).length >= 2;
 }
 

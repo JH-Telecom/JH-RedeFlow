@@ -46,7 +46,7 @@ import { extensionVersions, healthChecks, STUCK_REASON_LABEL, stuckOfsCalls } fr
 import { BELL_WINDOW_MINUTES, nearDeadlineCalls, WHATSAPP_WINDOW_MINUTES, whatsappAlertText } from './sla-alerts.js';
 import { listIntegrationEvents, recordIntegrationEvent } from './store/integration-events.js';
 import { addMaterialUsage, clearMaterialTests, createMaterialTestOrders, deleteAutomaticUsage, deleteMaterialUsage, importMaterialSheet, listMaterialCatalog, listMaterialTestOrders, listMaterialUsage, materialUsageForOrders, updateMaterialUsage } from './store/materials.js';
-import { materialsFromCard } from './materials-card.js';
+import { isMaterialsCard, materialsFromCard } from './materials-card.js';
 import { sendWhatsAppImage, sendWhatsAppText, whatsappConfig } from './integrations/wuzapi/sender.js';
 import { weeklyIgpText } from './weekly-igp.js';
 import { checkLlmProviders, groqModels, llmConfigured, type LlmCheck } from './llm.js';
@@ -2490,7 +2490,7 @@ app.post('/api/integrations/wuzapi/webhook', async (request, response) => {
   if (message.chatId && message.isGroup === true) recordWuzApiGroupSighting(message);
   // Materiais (TESTE, 01/12/2026): card de baixa no grupo de teste lanca os materiais nos chamados de teste. Vem antes
   // do filtro de grupos e nao vira acionamento nem nota de chamado real.
-  if (message.isGroup === true && message.chatId === materialsTestChat && message.message?.trim() && isClosingReport(message.message)) {
+  if (message.isGroup === true && message.chatId === materialsTestChat && message.message?.trim() && (isClosingReport(message.message) || isMaterialsCard(message.message))) {
     const result = await processMaterialsCard(message.message, true);
     return response.status(202).json({ status: 'materials_test', ...result });
   }

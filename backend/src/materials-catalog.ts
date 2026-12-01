@@ -76,4 +76,6 @@ export const MATERIAL_CATALOG: { code: string | null; description: string }[] = 
   {code:"ATFX200472",description:"CORDAO OPTICO SIMPLEX SM SC APC SC UPC 3M DTC143"},
   {code:"ATFX200436",description:"CORDAO OPTICO DUPLEX SM SC APC LC UPC 5M DTC143"},
   {code:"ATFX200863",description:"CAIXA CDOI ANDAR 1X8 DTC047"},
+  // Fora da aba 00. BD, mas lancado 50 vezes na CONSUMO REDE EXTERNA (01/12/2026).
+  {code:null,description:"TAMPA PROTECAO CTO ISP PRESLEY DTC301"},
 ];
