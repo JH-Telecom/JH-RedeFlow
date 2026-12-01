@@ -184,8 +184,20 @@ function acaoNaPagina({ alvo, alocacaoId, exportar, abrirConsole }) {
   const MESES = { janeiro: 0, fevereiro: 1, marco: 2, abril: 3, maio: 4, junho: 5, julho: 6, agosto: 7, setembro: 8, outubro: 9, novembro: 10, dezembro: 11 };
   const semAcento = (s) => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
   // "Sábado, Outubro 10º, 2026" → 2026-10-10
+  // 1.14.1: o link certo e o botao do proprio Console (title/aria-label, como o roteirizador ja fazia). Antes pegava o
+  // primeiro elemento com o texto, que podia ser o <li> de fora do menu inteiro: o clique nao abria nada e dava
+  // "O Console de Alocação não abriu" de manha, depois do login (01/12/2026).
   const ehConsole = (el) => semAcento((el.textContent || "").replace(/\s+/g, " ").trim()).includes("console de alocacao");
-  const linkConsole = () => Array.from(document.querySelectorAll('a, button, [role="link"], [role="menuitem"], [role="treeitem"], li')).find(ehConsole);
+  const rotulo = (el) => semAcento(`${el.getAttribute("title") || ""} ${el.getAttribute("aria-label") || ""}`);
+  const linkConsole = () => {
+    const porRotulo = Array.from(document.querySelectorAll("a, button, [role=button], [role=link], [title], [aria-label]")).filter((el) => rotulo(el).includes("console de aloca"));
+    const porTexto = Array.from(document.querySelectorAll('a, button, [role="link"], [role="menuitem"], [role="treeitem"], li')).filter(ehConsole);
+    // O mais especifico: visivel primeiro e, entre os que tem o texto, o de texto mais curto (o proprio link, nao o menu).
+    const menor = (lista) => lista.sort((a, b) => Number(!b.offsetParent) - Number(!a.offsetParent) || (a.textContent || "").length - (b.textContent || "").length)[0];
+    return menor(porRotulo) || menor(porTexto);
+  };
+  // Console aberto: a arvore de alocacoes ou a barra de data (com a arvore recolhida nao ha .edt-item visivel).
+  const consoleAberto = () => Boolean(document.querySelector(".edt-item") || document.querySelector('[data-ofsc-id="toolbar-date-button-value"]'));
   const lerData = (texto) => {
     const m = String(texto || "").match(/,\s*([A-Za-zÀ-ÿ]+)\s+(\d{1,2})[ºª]?\s*,\s*(\d{4})/);
     const mes = m ? MESES[semAcento(m[1])] : undefined;
@@ -225,13 +237,18 @@ function acaoNaPagina({ alvo, alocacaoId, exportar, abrirConsole }) {
 
   async function fluxo() {
     // Aba do grupo (1.12.0) pode estar numa atividade ou na tela inicial: volta para o Console de Alocacao.
-    if (abrirConsole && !document.querySelector(".edt-item")) {
-      const link = linkConsole();
-      if (!link) return { ok: false, erro: "Não achei o Console de Alocação na aba do OFS do grupo Rede · automação" };
-      link.click();
-      for (let i = 0; i < 40 && !document.querySelector(".edt-item"); i += 1) await esperar(500);
-      if (!document.querySelector(".edt-item")) return { ok: false, erro: "O Console de Alocação não abriu na aba do OFS do grupo Rede · automação" };
-      await esperar(1500);
+    if (abrirConsole && !consoleAberto()) {
+      // Logo depois do login o OFS ainda monta o menu: espera o link aparecer (ate 20 s).
+      let link = linkConsole();
+      for (let i = 0; i < 40 && !link && !consoleAberto(); i += 1) { await esperar(500); link = linkConsole(); }
+      if (!consoleAberto()) {
+        if (!link) return { ok: false, erro: `Não achei o Console de Alocação na aba do OFS do grupo Rede · automação (tela atual: "${(document.title || "sem título").slice(0, 60)}")` };
+        link.click();
+        // Aba em segundo plano (grupo recolhido) e mais lenta: ate 45 s para o Console montar.
+        for (let i = 0; i < 90 && !consoleAberto(); i += 1) await esperar(500);
+        if (!consoleAberto()) return { ok: false, erro: `O Console de Alocação não abriu na aba do OFS do grupo Rede · automação (tela atual: "${(document.title || "sem título").slice(0, 60)}")` };
+        await esperar(1500);
+      }
     }
     const data = await irParaData();
     if (data.erro) return { ok: false, erro: data.erro };
