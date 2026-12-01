@@ -9,6 +9,13 @@ export type Release = { id: string; label: string; items: ReleaseItem[] };
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-01",
+    label: "01/12",
+    items: [
+      { icon: "list", tag: "Novo", title: "Pausar chamado", text: "Nas filas, o botão Pausar (abaixo do tempo) para o relógio de prazo do chamado com um motivo: curto circuito, aguardando cliente, NOC/Giga, material ou clima. Retomar volta a contar. Relatórios, TME e IGP continuam com o tempo cheio.", permission: "calls.edit" },
+    ],
+  },
+  {
     id: "2026-11-27",
     label: "27/11",
     items: [

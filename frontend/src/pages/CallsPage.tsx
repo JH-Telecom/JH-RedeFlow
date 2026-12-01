@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { Navigate, useNavigate } from "react-router-dom";
-import { Activity, ArrowDown, ArrowUp, ArrowUpDown, Copy, FileSpreadsheet, Rows3, Search, X } from "lucide-react";
+import { Activity, ArrowDown, ArrowUp, ArrowUpDown, Copy, FileSpreadsheet, Pause, Play, Rows3, Search, X } from "lucide-react";
 import { api, isCallClosed, type Call, type CallListQuery, type CallListResult, type CallStatus, type Role, type User } from "../api";
 import { TimerCell, formatCallTimestamp, getSlaState } from "../components/call-cells";
-import { slaLimits } from "../lib/sla";
+import { canPauseStatus, isCallPaused, queueMinutes, slaLimits } from "../lib/sla";
+import { PauseDialog } from "../components/PauseDialog";
 import { CALLS_PAGE_SIZE, operationalRegions } from "../lib/constants";
 import { shareReportImage, slugFileName, type ReportCell, type ReportColumn, type ReportTone } from "../lib/report-image";
 import { useFitToViewport } from "../hooks/useFitToViewport";
@@ -161,9 +162,11 @@ const shortDateTime = (value: string) => new Date(value).toLocaleString("pt-BR",
 // Links (NOC TX): prazo de 15 dias (lib/sla.ts); a barra vai ate o prazo deles.
 // Anel de prazo (18/11/2026): enche ate o limite de outlier; a marca no anel e o fim do prazo (6h, 15 dias no NOC TX).
 // Ao lado, o tempo e quanto falta para o proximo limite, para ver de longe quem esta perto de estourar.
-function QueueClock({ openedAt, endedAt, closed = false, type }: { openedAt: string; endedAt?: string | null; closed?: boolean; type?: string }) {
+// Pausado (01/12/2026): o anel congela no tempo sem as pausas, fica cinza e mostra o motivo.
+function QueueClock({ openedAt, endedAt, closed = false, type, call }: { openedAt: string; endedAt?: string | null; closed?: boolean; type?: string; call?: Call }) {
   if (closed && !endedAt) return <span className="muted-cell">Sem Data Fim</span>;
-  const minutes = minutesBetween(openedAt, endedAt);
+  const paused = !closed && call ? isCallPaused(call) : false;
+  const minutes = !closed && call ? queueMinutes(call) : minutesBetween(openedAt, endedAt);
   const state = getSlaState(minutes, type) as SlaState;
   const limits = slaLimits(type);
   const fill = Math.min(1, minutes / limits.outlierMinutes);
@@ -171,11 +174,11 @@ function QueueClock({ openedAt, endedAt, closed = false, type }: { openedAt: str
   const radius = 15, circumference = 2 * Math.PI * radius;
   const angle = tick * 2 * Math.PI - Math.PI / 2;
   const next = state === "on-time" ? limits.onTimeMinutes - minutes : state === "late" ? limits.outlierMinutes - minutes : 0;
-  const hint = closed ? `${SLA_LABELS[state]} no encerramento`
+  const hint = paused ? `Pausado${call?.pauseReason ? ` · ${call.pauseReason}` : ""}` : closed ? `${SLA_LABELS[state]} no encerramento`
     : state === "on-time" ? (next <= 60 ? `Faltam ${formatDuration(Math.max(1, next))}` : SLA_LABELS[state])
     : state === "late" ? `Outlier em ${formatDuration(Math.max(1, next))}` : SLA_LABELS[state];
   return (
-    <div className={`cq-clock is-${state}${!closed && state === "on-time" && next <= 60 ? " is-near" : ""}`} data-prazo={`${formatDuration(minutes)} ${SLA_LABELS[state]}`}>
+    <div className={`cq-clock ${paused ? "is-paused" : `is-${state}`}${!paused && !closed && state === "on-time" && next <= 60 ? " is-near" : ""}`} data-prazo={`${formatDuration(minutes)} ${paused ? "Pausado" : SLA_LABELS[state]}`} title={paused && call?.pauseReason ? `Pausado: ${call.pauseReason}` : undefined}>
       <svg className="cq-ring" viewBox="0 0 36 36" aria-hidden="true">
         <circle className="cq-ring-track" cx="18" cy="18" r={radius} />
         <circle className="cq-ring-fill" cx="18" cy="18" r={radius} strokeDasharray={`${fill * circumference} ${circumference}`} transform="rotate(-90 18 18)" />
@@ -300,11 +303,12 @@ export function CallsPage({ status, title, assignedOnly = false, unassignedOnly 
     } catch { /* sem permissao ou falha: cai nas notas do chamado */ }
     const clip = (text: string, max = 180) => { const flat = text.replace(/\s+/g, " ").trim(); return flat.length > max ? `${flat.slice(0, max - 1)}…` : flat; };
     const rows: ReportCell[][] = currentCalls.map((call) => {
-      const minutes = minutesBetween(call.openedAt, closedView ? call.executedAt : undefined);
+      const minutes = closedView ? minutesBetween(call.openedAt, call.executedAt) : queueMinutes(call);
       const state = getSlaState(minutes, call.type) as SlaState;
+      const paused = !closedView && isCallPaused(call);
       const clock: ReportCell = closedView && !call.executedAt
         ? { text: "Sem Data Fim", tone: "muted" }
-        : { text: formatDuration(minutes), tone: slaTone(state), sub: `${SLA_LABELS[state]} · desde ${shortDateTime(call.openedAt)}` };
+        : { text: formatDuration(minutes), tone: paused ? "gray" : slaTone(state), sub: `${paused ? `Pausado${call.pauseReason ? ` (${call.pauseReason})` : ""}` : SLA_LABELS[state]} · desde ${shortDateTime(call.openedAt)}` };
       return [
         { text: call.orderNumber, strong: true, sub: call.bdesk && call.bdesk !== call.orderNumber ? `BDESK ${call.bdesk}` : undefined },
         ...(showTechnician ? [{ text: call.technicianName || "Sem técnico", sub: call.supportTechnicianName ? `Apoio: ${call.supportTechnicianName}` : call.supervisorName || undefined }] : []),
@@ -503,6 +507,20 @@ export function CallsPage({ status, title, assignedOnly = false, unassignedOnly 
     return () => { active = false; };
   }, [status, assignedOnly, unassignedOnly, closedOnly, teamScoped, searchQuery, statusFilter, regionFilter, areaFilter, neighborhoodFilter, oltFilter, dateRange.from, dateRange.to, callsPage, sortState, localMode, waitingBase]);
 
+  const [pauseCall, setPauseCall] = useState<Call | null>(null);
+  const canEditCalls = (() => {
+    try { return Boolean(JSON.parse(localStorage.getItem("jh-redeflow-session") || "null")?.user?.role?.permissions?.includes("calls.edit")); }
+    catch { return false; }
+  })();
+  async function afterPauseChange() {
+    setActionError('');
+    await refreshCalls();
+    window.dispatchEvent(new Event('jh-redeflow:calls-changed'));
+  }
+  async function resumeCall(call: Call) {
+    try { await api.resumeCall(call.id); await afterPauseChange(); }
+    catch (err) { setActionError(`${call.orderNumber}: ${err instanceof Error ? err.message : 'nao foi possivel retomar.'}`); }
+  }
   async function updateCallStatus(call: Call, nextStatus: CallStatus) {
     if (nextStatus === call.status) return;
     try {
@@ -569,10 +587,14 @@ export function CallsPage({ status, title, assignedOnly = false, unassignedOnly 
     setDateRange({ from: "", to: "" });
     setQuery("");
   }
-  const slaTally = closedView ? null : currentCalls.reduce((tally, call) => { tally[getSlaState(minutesBetween(call.openedAt), call.type) as SlaState] += 1; return tally; }, { "on-time": 0, late: 0, outlier: 0 } as Record<SlaState, number>);
+  const slaTally = closedView ? null : currentCalls.reduce((tally, call) => { tally[getSlaState(queueMinutes(call), call.type) as SlaState] += 1; return tally; }, { "on-time": 0, late: 0, outlier: 0 } as Record<SlaState, number>);
   const plural = (count: number, one: string, many: string) => `${count.toLocaleString("pt-BR")} ${count === 1 ? one : many}`;
   const description = unassignedOnly ? "Chamados ainda sem técnico." : assignedOnly ? "Chamados com técnico, em andamento." : closedView ? "Chamados finalizados, cancelados ou a baixar." : "Chamados da equipe.";
-  const rowSla = (call: Call) => getSlaState(minutesBetween(call.openedAt, closedView ? call.executedAt : undefined), call.type) as SlaState;
+  const rowSla = (call: Call) => getSlaState(closedView ? minutesBetween(call.openedAt, call.executedAt) : queueMinutes(call), call.type) as SlaState;
+  // Pausar / retomar (so chamado em andamento, com permissao de editar).
+  const pauseControl = (call: Call) => !canEditCalls || !canPauseStatus(call.status) ? null : isCallPaused(call)
+    ? <button type="button" className="cq-pause-button is-paused" onClick={(event) => { event.stopPropagation(); void resumeCall(call); }} onKeyDown={(event) => event.stopPropagation()} aria-label={`Retomar o chamado ${call.orderNumber}`}><Play size={12} aria-hidden="true" /> Retomar</button>
+    : <button type="button" className="cq-pause-button" onClick={(event) => { event.stopPropagation(); setPauseCall(call); }} onKeyDown={(event) => event.stopPropagation()} aria-label={`Pausar o chamado ${call.orderNumber}`}><Pause size={12} aria-hidden="true" /> Pausar</button>;
   const statusSelect = (call: Call) => (
     <select className={`cq-status is-${call.status.toLowerCase().replace("+", "-mais").replace(" ", "-")}`} value={call.status} onClick={(event) => event.stopPropagation()} onChange={async (event) => { event.stopPropagation(); await updateCallStatus(call, event.target.value as CallStatus); }} aria-label={`Status do chamado ${call.orderNumber}`}>
       {CALL_STATUSES.map((item) => <option key={item} value={item}>{item}</option>)}
@@ -691,7 +713,7 @@ export function CallsPage({ status, title, assignedOnly = false, unassignedOnly 
                       <td data-label="Status">{statusSelect(call)}</td>
                     </> : assignedOnly ? <>
                       {orderCell(call)}{technicianCell(call)}
-                      <td data-label="Na fila"><QueueClock openedAt={call.openedAt} type={call.type} /><small className="table-subtext">desde {shortDateTime(call.openedAt)}</small></td>
+                      <td data-label="Na fila"><QueueClock openedAt={call.openedAt} type={call.type} call={call} /><small className="table-subtext">desde {shortDateTime(call.openedAt)}</small>{pauseControl(call)}</td>
                       {eventCell(call)}{placeCell(call, true)}
                       <td data-label="Última observação" className="cq-observation">{(() => {
                         const latest = latestObservations[call.id];
@@ -704,7 +726,7 @@ export function CallsPage({ status, title, assignedOnly = false, unassignedOnly 
                       <td data-label="Status">{statusSelect(call)}<small className="table-subtext">OFS: {call.ofsStatus || "-"}</small></td>
                     </> : <>
                       {orderCell(call)}{showTechnician && technicianCell(call)}
-                      <td data-label="Na fila"><QueueClock openedAt={call.openedAt} type={call.type} /><small className="table-subtext">desde {shortDateTime(call.openedAt)}</small></td>
+                      <td data-label="Na fila"><QueueClock openedAt={call.openedAt} type={call.type} call={call} /><small className="table-subtext">desde {shortDateTime(call.openedAt)}</small>{pauseControl(call)}</td>
                       {eventCell(call)}{placeCell(call)}{oltCell(call)}
                       <td data-label="Status OFS">{call.ofsStatus || <span className="muted-cell">-</span>}</td>
                       <td data-label="Status">{statusSelect(call)}</td>
@@ -732,6 +754,7 @@ export function CallsPage({ status, title, assignedOnly = false, unassignedOnly 
           </div>
         </div>}
       </section>
+      {pauseCall && <PauseDialog call={pauseCall} onClose={() => setPauseCall(null)} onSaved={() => { setPauseCall(null); void afterPauseChange(); }} />}
       {observationCall && <ObservationPopup call={observationCall} teamScoped={teamScoped} onClose={() => setObservationCall(null)} onSaved={(observation) => {
         // A linha atualiza na hora: texto novo e o contador volta a zero (lastObservationAt = agora).
         setLatestObservations((current) => ({ ...current, [observationCall.id]: { text: observation.text, userName: observation.userName, createdAt: observation.createdAt } }));

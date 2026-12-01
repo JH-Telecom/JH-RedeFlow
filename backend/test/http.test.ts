@@ -250,6 +250,26 @@ test('team themes: created themes show up for everyone, others use a copy, only 
   await fetch(`${baseUrl}/api/auth/preferences`, { method: 'PUT', headers: author, body: JSON.stringify({ nickname: null, palette: 'padrao' }) });
 });
 
+test('pause: a dispatcher pauses an active call with a reason and resumes it; history keeps both', async () => {
+  const session = await (await fetch(`${baseUrl}/api/auth/login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: 'admin@jhtelecom.com', password: 'RedeFlow@2026' }) })).json() as { token: string };
+  const headers = { 'content-type': 'application/json', authorization: `Bearer ${session.token}` };
+  const list = await (await fetch(`${baseUrl}/api/chamados?pageSize=200`, { headers })).json() as { calls: { id: string; status: string }[] };
+  const call = list.calls.find((item) => ['Aberto', 'Atribuido', 'Em campo', 'Deslocamento'].includes(item.status))!;
+  assert.ok(call, 'precisa de um chamado em andamento no modo demonstração');
+  assert.equal((await fetch(`${baseUrl}/api/chamados/${call.id}/pausa`, { method: 'POST', headers, body: JSON.stringify({ motivo: 'Outro' }) })).status, 400);
+  const paused = await fetch(`${baseUrl}/api/chamados/${call.id}/pausa`, { method: 'POST', headers, body: JSON.stringify({ motivo: 'Curto circuito', detalhe: 'poste caido' }) });
+  assert.equal(paused.status, 200);
+  const pausedCall = (await paused.json() as { call: { pausedAt: string | null; pauseReason: string } }).call;
+  assert.ok(pausedCall.pausedAt);
+  assert.equal(pausedCall.pauseReason, 'Curto circuito: poste caido');
+  assert.equal((await fetch(`${baseUrl}/api/chamados/${call.id}/pausa`, { method: 'POST', headers, body: JSON.stringify({ motivo: 'Aguardando cliente' }) })).status, 409);
+  const resumed = await fetch(`${baseUrl}/api/chamados/${call.id}/pausa`, { method: 'DELETE', headers });
+  assert.equal(resumed.status, 200);
+  const resumedCall = (await resumed.json() as { call: { pausedAt: string | null; pauseReason: string | null; pausedMinutes: number } }).call;
+  assert.deepEqual([resumedCall.pausedAt, resumedCall.pauseReason, typeof resumedCall.pausedMinutes], [null, null, 'number']);
+  assert.equal((await fetch(`${baseUrl}/api/chamados/${call.id}/pausa`, { method: 'DELETE', headers })).status, 409);
+});
+
 test('new users must change their password once before using the API', async () => {
   const adminLogin = await fetch(`${baseUrl}/api/auth/login`, {
     method: 'POST',

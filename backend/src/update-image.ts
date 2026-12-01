@@ -1,6 +1,6 @@
 import { createRequire } from 'node:module';
 import { Resvg } from '@resvg/resvg-js';
-import { slaLimits } from './sla.js';
+import { isCallPaused, slaElapsedMinutes, slaLimits } from './sla.js';
 import type { Call } from './types.js';
 
 // Imagem "Chamados em atendimento" gerada no servidor (18/11/2026), igual a que a tela Em atendimento copia
@@ -160,10 +160,11 @@ export function attendanceCalls(calls: Call[]) {
 export function attendanceImageSpec(calls: Call[], lastNotes: Record<string, { text: string }>, now = Date.now()): ImageSpec {
   const clip = (text: string, max = 180) => { const flat = text.replace(/\s+/g, ' ').trim(); return flat.length > max ? `${flat.slice(0, max - 1)}…` : flat; };
   const rows = calls.map((call): ImageCell[] => {
-    const minutes = Math.max(0, Math.round((now - Date.parse(call.openedAt)) / 60_000));
+    const minutes = Math.round(slaElapsedMinutes(call, now));
     const limits = slaLimits(call.type);
-    const state = minutes > limits.outlierHours * 60 ? 'Outlier' : minutes > limits.onTimeHours * 60 ? 'Fora do prazo' : 'No prazo';
-    const tone: ImageTone = state === 'Outlier' ? 'red' : state === 'Fora do prazo' ? 'amber' : 'green';
+    const paused = isCallPaused(call);
+    const state = paused ? `Pausado${call.pauseReason ? ` (${call.pauseReason})` : ''}` : minutes > limits.outlierHours * 60 ? 'Outlier' : minutes > limits.onTimeHours * 60 ? 'Fora do prazo' : 'No prazo';
+    const tone: ImageTone = paused ? 'gray' : state === 'Outlier' ? 'red' : state === 'Fora do prazo' ? 'amber' : 'green';
     const note = lastNotes[call.id]?.text || call.notes;
     return [
       { text: call.orderNumber, strong: true, sub: call.bdesk && call.bdesk !== call.orderNumber ? `BDESK ${call.bdesk}` : undefined },

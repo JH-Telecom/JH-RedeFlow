@@ -4609,6 +4609,61 @@
     background: #feeff4;
     color: #8e0b54
 }
+:where(:root[data-palette="flor"]:not([data-theme="dark"])) .cq-clock.is-paused {
+    color: #6c4f5a
+}
+:where(:root[data-palette="flor"]:not([data-theme="dark"])) .cq-clock.is-paused .cq-ring-fill {
+    stroke: #a98d97
+}
+:where(:root[data-palette="flor"]:not([data-theme="dark"])) .cq-pause-button {
+    border: 1px solid var(--line);
+    background: #fff;
+    color: #5d3f4b
+}
+:where(:root[data-palette="flor"]:not([data-theme="dark"])) .cq-pause-button:hover {
+    border-color: #d7bdc6;
+    color: var(--ink)
+}
+:where(:root[data-palette="flor"]:not([data-theme="dark"])) .cq-pause-button.is-paused {
+    border-color: #e1cad2;
+    background: #eef2f7;
+    color: #472633
+}
+:where(:root[data-palette="flor"]:not([data-theme="dark"])) .cq-pause-button:focus-visible {
+    outline: 2px solid var(--blue)
+}
+:where(:root[data-palette="flor"]:not([data-theme="dark"])) .pause-hint {
+    color: #7e626c
+}
+:where(:root[data-palette="flor"]:not([data-theme="dark"])) .pause-reasons {
+    border: 0
+}
+:where(:root[data-palette="flor"]:not([data-theme="dark"])) .pause-reasons legend {
+    color: #5d3f4b
+}
+:where(:root[data-palette="flor"]:not([data-theme="dark"])) .pause-reasons label {
+    border: 1px solid var(--line);
+    background: #fff;
+    color: var(--ink)
+}
+:where(:root[data-palette="flor"]:not([data-theme="dark"])) .pause-reasons label.is-selected {
+    border-color: var(--blue);
+    box-shadow: 0 0 0 1px var(--blue)
+}
+:where(:root[data-palette="flor"]:not([data-theme="dark"])) .pause-detail {
+    color: #5d3f4b
+}
+:where(:root[data-palette="flor"]:not([data-theme="dark"])) .pause-detail input {
+    border: 1px solid #dfccd3;
+    background: #fff;
+    color: var(--ink)
+}
+:where(:root[data-palette="flor"]:not([data-theme="dark"])) .pause-actions .primary-button.compact {
+    box-shadow: none
+}
+:where(:root[data-palette="flor"]:not([data-theme="dark"])) .pause-reasons input[type="radio"] {
+    accent-color: var(--blue)
+}
 /* light · sla-analysis.css */
 :where(:root[data-palette="flor"]:not([data-theme="dark"])) .sa-dates label, :where(:root[data-palette="flor"]:not([data-theme="dark"])) .sa-area {
     color: var(--muted)
@@ -10588,6 +10643,61 @@
     border-color: #673b4c;
     background: #211117;
     color: #ed93b7
+}
+:where(:root[data-palette="flor"][data-theme="dark"]) .cq-clock.is-paused {
+    color: #c3b8bc
+}
+:where(:root[data-palette="flor"][data-theme="dark"]) .cq-clock.is-paused .cq-ring-fill {
+    stroke: #a98d97
+}
+:where(:root[data-palette="flor"][data-theme="dark"]) .cq-pause-button {
+    border: 1px solid var(--line);
+    background: #21191c;
+    color: #cfc3c7
+}
+:where(:root[data-palette="flor"][data-theme="dark"]) .cq-pause-button:hover {
+    border-color: #5b3d48;
+    color: var(--ink)
+}
+:where(:root[data-palette="flor"][data-theme="dark"]) .cq-pause-button.is-paused {
+    border-color: #533a43;
+    background: #1c1417;
+    color: #e2d4d9
+}
+:where(:root[data-palette="flor"][data-theme="dark"]) .cq-pause-button:focus-visible {
+    outline: 2px solid var(--blue)
+}
+:where(:root[data-palette="flor"][data-theme="dark"]) .pause-hint {
+    color: #b6acaf
+}
+:where(:root[data-palette="flor"][data-theme="dark"]) .pause-reasons {
+    border: 0
+}
+:where(:root[data-palette="flor"][data-theme="dark"]) .pause-reasons legend {
+    color: #cfc3c7
+}
+:where(:root[data-palette="flor"][data-theme="dark"]) .pause-reasons label {
+    border: 1px solid var(--line);
+    background: #21191c;
+    color: var(--ink)
+}
+:where(:root[data-palette="flor"][data-theme="dark"]) .pause-reasons label.is-selected {
+    border-color: var(--blue);
+    box-shadow: 0 0 0 1px var(--blue)
+}
+:where(:root[data-palette="flor"][data-theme="dark"]) .pause-detail {
+    color: #cfc3c7
+}
+:where(:root[data-palette="flor"][data-theme="dark"]) .pause-detail input {
+    border: 1px solid #513b43;
+    background: #21191c;
+    color: var(--ink)
+}
+:where(:root[data-palette="flor"][data-theme="dark"]) .pause-actions .primary-button.compact {
+    box-shadow: none
+}
+:where(:root[data-palette="flor"][data-theme="dark"]) .pause-reasons input[type="radio"] {
+    accent-color: var(--blue)
 }
 /* dark · sla-analysis.css */
 :where(:root[data-palette="flor"][data-theme="dark"]) .sa-dates label, :where(:root[data-palette="flor"][data-theme="dark"]) .sa-area {

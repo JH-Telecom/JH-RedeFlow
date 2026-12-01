@@ -1,4 +1,4 @@
-import { slaLimits } from './sla.js';
+import { isCallPaused, slaElapsedMinutes, slaLimits } from './sla.js';
 import type { Call } from './types.js';
 
 // Prazo JH: 6h da abertura. "Vencendo" = chamado ainda aberto que estoura o prazo nos proximos 30 min.
@@ -9,11 +9,12 @@ const ACTIVE = new Set(['Aberto', 'Atribuido', 'Atrelado', 'Deslocamento', 'Em c
 export type DueSoonCall = Pick<Call, 'id' | 'orderNumber' | 'type' | 'region' | 'technicianName' | 'openedAt' | 'status'> & { minutesLeft: number };
 
 export function dueSoonCalls(calls: Call[], now = Date.now()) {
-  const active = calls.filter((call) => ACTIVE.has(call.status));
+  // Pausado: o relogio parou, nao entra em "vencendo" nem em fora do prazo.
+  const active = calls.filter((call) => ACTIVE.has(call.status) && !isCallPaused(call));
   const dueSoon: DueSoonCall[] = [];
   let late = 0;
   for (const call of active) {
-    const elapsed = (now - Date.parse(call.openedAt)) / 60_000;
+    const elapsed = slaElapsedMinutes(call, now);
     if (!Number.isFinite(elapsed)) continue;
     // Prazo do tipo do chamado (Links/NOC TX: 15 dias).
     const minutesLeft = slaLimits(call.type).onTimeHours * 60 - elapsed;

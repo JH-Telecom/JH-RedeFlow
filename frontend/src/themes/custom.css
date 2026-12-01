@@ -4609,6 +4609,61 @@
     background: oklch(0.9651 calc(0.0165 * var(--ct-neutral, 1)) var(--ct-hue, 262));
     color: oklch(0.4282 min(calc(0.1774 * var(--ct-chroma, 1)), 0.32) var(--ct-hue, 262))
 }
+:where(:root[data-palette="custom"]:not([data-theme="dark"])) .cq-clock.is-paused {
+    color: oklch(0.4628 calc(0.0377 * var(--ct-neutral, 1)) var(--ct-hue, 262))
+}
+:where(:root[data-palette="custom"]:not([data-theme="dark"])) .cq-clock.is-paused .cq-ring-fill {
+    stroke: oklch(0.6724 calc(0.0319 * var(--ct-neutral, 1)) var(--ct-hue, 262))
+}
+:where(:root[data-palette="custom"]:not([data-theme="dark"])) .cq-pause-button {
+    border: 1px solid var(--line);
+    background: #fff;
+    color: oklch(0.4063 calc(0.0414 * var(--ct-neutral, 1)) var(--ct-hue, 262))
+}
+:where(:root[data-palette="custom"]:not([data-theme="dark"])) .cq-pause-button:hover {
+    border-color: oklch(0.8222 calc(0.0291 * var(--ct-neutral, 1)) var(--ct-hue, 262));
+    color: var(--ink)
+}
+:where(:root[data-palette="custom"]:not([data-theme="dark"])) .cq-pause-button.is-paused {
+    border-color: oklch(0.8603 calc(0.0252 * var(--ct-neutral, 1)) var(--ct-hue, 262));
+    background: #eef2f7;
+    color: oklch(0.3149 calc(0.0483 * var(--ct-neutral, 1)) var(--ct-hue, 262))
+}
+:where(:root[data-palette="custom"]:not([data-theme="dark"])) .cq-pause-button:focus-visible {
+    outline: 2px solid var(--blue)
+}
+:where(:root[data-palette="custom"]:not([data-theme="dark"])) .pause-hint {
+    color: oklch(0.5278 calc(0.0353 * var(--ct-neutral, 1)) var(--ct-hue, 262))
+}
+:where(:root[data-palette="custom"]:not([data-theme="dark"])) .pause-reasons {
+    border: 0
+}
+:where(:root[data-palette="custom"]:not([data-theme="dark"])) .pause-reasons legend {
+    color: oklch(0.4063 calc(0.0414 * var(--ct-neutral, 1)) var(--ct-hue, 262))
+}
+:where(:root[data-palette="custom"]:not([data-theme="dark"])) .pause-reasons label {
+    border: 1px solid var(--line);
+    background: #fff;
+    color: var(--ink)
+}
+:where(:root[data-palette="custom"]:not([data-theme="dark"])) .pause-reasons label.is-selected {
+    border-color: var(--blue);
+    box-shadow: 0 0 0 1px var(--blue)
+}
+:where(:root[data-palette="custom"]:not([data-theme="dark"])) .pause-detail {
+    color: oklch(0.4063 calc(0.0414 * var(--ct-neutral, 1)) var(--ct-hue, 262))
+}
+:where(:root[data-palette="custom"]:not([data-theme="dark"])) .pause-detail input {
+    border: 1px solid oklch(0.8631 calc(0.0211 * var(--ct-neutral, 1)) var(--ct-hue, 262));
+    background: #fff;
+    color: var(--ink)
+}
+:where(:root[data-palette="custom"]:not([data-theme="dark"])) .pause-actions .primary-button.compact {
+    box-shadow: none
+}
+:where(:root[data-palette="custom"]:not([data-theme="dark"])) .pause-reasons input[type="radio"] {
+    accent-color: var(--blue)
+}
 /* light · sla-analysis.css */
 :where(:root[data-palette="custom"]:not([data-theme="dark"])) .sa-dates label, :where(:root[data-palette="custom"]:not([data-theme="dark"])) .sa-area {
     color: var(--muted)
@@ -10588,6 +10643,61 @@
     border-color: oklch(0.4102 min(calc(0.0697 * var(--ct-chroma, 1)), 0.32) var(--ct-hue, 262));
     background: oklch(0.2024 calc(0.0252 * var(--ct-neutral, 1)) var(--ct-hue, 262));
     color: oklch(0.7658 min(calc(0.1217 * var(--ct-chroma, 1)), 0.32) var(--ct-hue, 262))
+}
+:where(:root[data-palette="custom"][data-theme="dark"]) .cq-clock.is-paused {
+    color: oklch(0.7934 calc(0.0113 * var(--ct-neutral, 1)) var(--ct-hue, 262))
+}
+:where(:root[data-palette="custom"][data-theme="dark"]) .cq-clock.is-paused .cq-ring-fill {
+    stroke: oklch(0.6724 calc(0.0319 * var(--ct-neutral, 1)) var(--ct-hue, 262))
+}
+:where(:root[data-palette="custom"][data-theme="dark"]) .cq-pause-button {
+    border: 1px solid var(--line);
+    background: oklch(0.2250 calc(0.0132 * var(--ct-neutral, 1)) var(--ct-hue, 262));
+    color: oklch(0.8282 calc(0.0125 * var(--ct-neutral, 1)) var(--ct-hue, 262))
+}
+:where(:root[data-palette="custom"][data-theme="dark"]) .cq-pause-button:hover {
+    border-color: oklch(0.3976 calc(0.0406 * var(--ct-neutral, 1)) var(--ct-hue, 262));
+    color: var(--ink)
+}
+:where(:root[data-palette="custom"][data-theme="dark"]) .cq-pause-button.is-paused {
+    border-color: oklch(0.3798 calc(0.0347 * var(--ct-neutral, 1)) var(--ct-hue, 262));
+    background: oklch(0.2032 calc(0.0135 * var(--ct-neutral, 1)) var(--ct-hue, 262));
+    color: oklch(0.8837 calc(0.0152 * var(--ct-neutral, 1)) var(--ct-hue, 262))
+}
+:where(:root[data-palette="custom"][data-theme="dark"]) .cq-pause-button:focus-visible {
+    outline: 2px solid var(--blue)
+}
+:where(:root[data-palette="custom"][data-theme="dark"]) .pause-hint {
+    color: oklch(0.7530 calc(0.0110 * var(--ct-neutral, 1)) var(--ct-hue, 262))
+}
+:where(:root[data-palette="custom"][data-theme="dark"]) .pause-reasons {
+    border: 0
+}
+:where(:root[data-palette="custom"][data-theme="dark"]) .pause-reasons legend {
+    color: oklch(0.8282 calc(0.0125 * var(--ct-neutral, 1)) var(--ct-hue, 262))
+}
+:where(:root[data-palette="custom"][data-theme="dark"]) .pause-reasons label {
+    border: 1px solid var(--line);
+    background: oklch(0.2250 calc(0.0132 * var(--ct-neutral, 1)) var(--ct-hue, 262));
+    color: var(--ink)
+}
+:where(:root[data-palette="custom"][data-theme="dark"]) .pause-reasons label.is-selected {
+    border-color: var(--blue);
+    box-shadow: 0 0 0 1px var(--blue)
+}
+:where(:root[data-palette="custom"][data-theme="dark"]) .pause-detail {
+    color: oklch(0.8282 calc(0.0125 * var(--ct-neutral, 1)) var(--ct-hue, 262))
+}
+:where(:root[data-palette="custom"][data-theme="dark"]) .pause-detail input {
+    border: 1px solid oklch(0.3784 calc(0.0302 * var(--ct-neutral, 1)) var(--ct-hue, 262));
+    background: oklch(0.2250 calc(0.0132 * var(--ct-neutral, 1)) var(--ct-hue, 262));
+    color: var(--ink)
+}
+:where(:root[data-palette="custom"][data-theme="dark"]) .pause-actions .primary-button.compact {
+    box-shadow: none
+}
+:where(:root[data-palette="custom"][data-theme="dark"]) .pause-reasons input[type="radio"] {
+    accent-color: var(--blue)
 }
 /* dark · sla-analysis.css */
 :where(:root[data-palette="custom"][data-theme="dark"]) .sa-dates label, :where(:root[data-palette="custom"][data-theme="dark"]) .sa-area {

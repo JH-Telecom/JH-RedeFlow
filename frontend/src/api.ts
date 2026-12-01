@@ -15,7 +15,7 @@ export function isCallClosed(call: { status: CallStatus; ofsStatus?: string | nu
   if (CLOSED_CALL_STATUSES.includes(call.status)) return true;
   return call.status === 'GIGA+' && /^(conclu|finaliz|encerrad|executad)/.test(String(call.ofsStatus || '').normalize('NFD').replace(/[̀-ͯ]/g, '').trim().toLowerCase());
 }
-export type Call = { id: string; orderNumber: string; bdesk: string; officeTrack: string; client: string; type: string; reason: string; region: string; city: string; address?: string; bairro?: string; ofsStatus?: string; olt: string; slotPon: string; status: CallStatus; atrelada?: string; technicianId?: string; technicianName?: string; supervisorName?: string; supportTechnicianId?: string; supportTechnicianName?: string; openedAt: string; eventAt?: string; assignedAt?: string; executedAt?: string | null; result?: string; cancellationReason?: string; cluster?: string; closingReason?: string; closingSubreason?: string; cableType?: string; notes: string; lastObservationAt?: string };
+export type Call = { id: string; orderNumber: string; bdesk: string; officeTrack: string; client: string; type: string; reason: string; region: string; city: string; address?: string; bairro?: string; ofsStatus?: string; olt: string; slotPon: string; status: CallStatus; atrelada?: string; technicianId?: string; technicianName?: string; supervisorName?: string; supportTechnicianId?: string; supportTechnicianName?: string; openedAt: string; eventAt?: string; assignedAt?: string; executedAt?: string | null; result?: string; cancellationReason?: string; cluster?: string; closingReason?: string; closingSubreason?: string; cableType?: string; notes: string; lastObservationAt?: string; pausedAt?: string | null; pauseReason?: string | null; pausedMinutes?: number };
 export type CallObservationAttachment = { id: string; fileName: string; mimeType: string; sizeBytes: number; createdAt: string };
 export type CallObservationAttachmentUpload = Pick<CallObservationAttachment, 'fileName' | 'mimeType' | 'sizeBytes'> & { contentBase64: string };
 export type CallObservationAttachmentContent = CallObservationAttachment & { observationId: string; contentBase64: string };
@@ -381,6 +381,8 @@ export const api = {
   // Corrige so a Data Fim ("AAAA-MM-DDTHH:mm" no horario de Sao Paulo), mesmo com o chamado encerrado.
   updateCallEndDate: (id: string, executedAt: string) => requestCallMutation<{ call: Call }>(`/api/chamados/${id}/data-fim`, { method: 'PUT', body: JSON.stringify({ executedAt }) }),
   finishCall: (id: string, data: { result: string; executedAt: string; notes: string; checklist?: string[] }) => requestCallMutation<{ call: Call; missing?: string[] }>(`/api/chamados/${id}/finalizar`, { method: 'POST', body: JSON.stringify(data) }),
+  pauseCall: (id: string, motivo: string, detalhe?: string) => requestCallMutation<{ call: Call }>(`/api/chamados/${id}/pausa`, { method: 'POST', body: JSON.stringify({ motivo, detalhe }) }),
+  resumeCall: (id: string) => requestCallMutation<{ call: Call }>(`/api/chamados/${id}/pausa`, { method: 'DELETE' }),
   cancelCall: (id: string, reason: string) => requestCallMutation<{ call: Call }>(`/api/chamados/${id}/cancelar`, { method: 'POST', body: JSON.stringify({ reason }) }),
   callPresence: (id: string, editing: boolean) => request<CallPresence>(`/api/chamados/${encodeURIComponent(id)}/presenca`, { method: 'POST', body: JSON.stringify({ editing }) }),
   leaveCallPresence: (id: string) => request<void>(`/api/chamados/${encodeURIComponent(id)}/presenca`, { method: 'DELETE', keepalive: true }),

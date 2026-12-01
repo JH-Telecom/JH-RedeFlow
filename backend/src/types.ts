@@ -132,6 +132,10 @@ export type Call = {
   // Chamado do outro escritorio (GIGA+), guardado mesmo depois de virar Finalizado (24/11/2026): fora da area SP nos
   // indicadores, mas contando nas outras areas (GRU, Alto Tiete, ABC) para acompanhar o trabalho deles.
   gigaPlus?: boolean;
+  /** Pausa (01/12/2026): inicio da pausa atual (nulo = nao pausado), motivo e minutos das pausas ja encerradas. */
+  pausedAt?: string | null;
+  pauseReason?: string | null;
+  pausedMinutes?: number;
   /** Fechamento no OFS (formulario "Fechamento"), lido pelo Coletor OFS. */
   closingReason?: string;
   closingSubreason?: string;
@@ -148,7 +152,7 @@ export type Call = {
   sourceProcessedAt?: string;
 };
 
-export type EditableCallFields = Omit<Pick<Call, 'orderNumber' | 'bdesk' | 'officeTrack' | 'client' | 'type' | 'reason' | 'region' | 'city' | 'address' | 'bairro' | 'ofsStatus' | 'olt' | 'slotPon' | 'status' | 'technicianId' | 'openedAt' | 'executedAt' | 'result' | 'notes' | 'closingReason' | 'closingSubreason' | 'cableType' | 'gigaPlus'>, 'technicianId'> & { technicianId?: string | null; supportTechnicianId?: string | null; cancellationReason?: string | null };
+export type EditableCallFields = Omit<Pick<Call, 'orderNumber' | 'bdesk' | 'officeTrack' | 'client' | 'type' | 'reason' | 'region' | 'city' | 'address' | 'bairro' | 'ofsStatus' | 'olt' | 'slotPon' | 'status' | 'technicianId' | 'openedAt' | 'executedAt' | 'result' | 'notes' | 'closingReason' | 'closingSubreason' | 'cableType' | 'gigaPlus' | 'pausedAt' | 'pauseReason' | 'pausedMinutes'>, 'technicianId'> & { technicianId?: string | null; supportTechnicianId?: string | null; cancellationReason?: string | null };
 
 export type CallObservationAttachment = { id: string; fileName: string; mimeType: string; sizeBytes: number; createdAt: string };
 export type CallObservationAttachmentInput = Omit<CallObservationAttachment, 'id' | 'createdAt'> & { contentBase64: string };

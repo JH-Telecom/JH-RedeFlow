@@ -60,6 +60,7 @@ import { reacceptActivation } from './store/activations.js';
 import { buildSystemStatus } from './system-status.js';
 import { backupConfig } from './db-backup.js';
 import { addNightRuns, getNightRouterSettings, listNightRuns, listNightShifts, replaceNightShifts, saveNightRouterSettings } from './store/night-router.js';
+import { canPauseStatus, isCallPaused, PAUSE_REASONS, pausedMinutesOf } from './sla.js';
 import { askJotaFix, askJotaGemini, jotaModels, sameJotaResult, validateJotaSql, type JotaAnswer } from './jota-h.js';
 import { addJotaRule, addJotaTest, activeJotaRuleTexts, deleteJotaRule, deleteJotaTest, jotaRulesVersion, listJotaRules, listJotaTests, saveJotaTestResult, updateJotaRule, type JotaTestResult } from './store/jota-admin.js';
 import { DUTY_STATUSES } from './duty-status.js';
@@ -1190,6 +1191,33 @@ app.patch('/api/chamados/:id', auth, requirePermission('calls.edit'), async (req
   markCallSaved(call.id, request.authUser!.id, request.authUser!.name);
   return response.json({ call });
 });
+// Pausa (01/12/2026): o mesario pausa a ordem por um motivo e o relogio de prazo da fila para; retomar soma o tempo
+// pausado. So chamado em andamento. Fica no historico do chamado (Pausa / Motivo da pausa / Minutos pausados).
+app.post('/api/chamados/:id/pausa', auth, requirePermission('calls.edit'), async (request: AuthRequest, response) => {
+  const parsed = z.object({ motivo: z.enum(PAUSE_REASONS), detalhe: z.string().trim().max(200).optional() }).safeParse(request.body);
+  if (!parsed.success) return response.status(400).json({ message: 'Escolha o motivo da pausa.' });
+  if (parsed.data.motivo === 'Outro' && !parsed.data.detalhe) return response.status(400).json({ message: 'Escreva o motivo da pausa.' });
+  const existing = await getCall(String(request.params.id));
+  if (!existing) return response.status(404).json({ message: 'Chamado nao encontrado.' });
+  if (!canPauseStatus(existing.status)) return response.status(409).json({ message: 'So da para pausar chamado em andamento.' });
+  if (isCallPaused(existing)) return response.status(409).json({ message: 'O chamado ja esta pausado.' });
+  const reason = parsed.data.motivo === 'Outro' ? parsed.data.detalhe! : parsed.data.detalhe ? `${parsed.data.motivo}: ${parsed.data.detalhe}` : parsed.data.motivo;
+  const call = await updateCall(existing.id, { pausedAt: new Date().toISOString(), pauseReason: reason }, request.authUser!);
+  if (!call) return response.status(404).json({ message: 'Chamado nao encontrado.' });
+  markCallSaved(call.id, request.authUser!.id, request.authUser!.name);
+  return response.json({ call });
+});
+app.delete('/api/chamados/:id/pausa', auth, requirePermission('calls.edit'), async (request: AuthRequest, response) => {
+  const existing = await getCall(String(request.params.id));
+  if (!existing) return response.status(404).json({ message: 'Chamado nao encontrado.' });
+  if (!existing.pausedAt) return response.status(409).json({ message: 'O chamado nao esta pausado.' });
+  const total = Math.round(pausedMinutesOf({ ...existing, status: canPauseStatus(existing.status) ? existing.status : 'Aberto' }));
+  const call = await updateCall(existing.id, { pausedAt: null, pauseReason: null, pausedMinutes: total }, request.authUser!);
+  if (!call) return response.status(404).json({ message: 'Chamado nao encontrado.' });
+  markCallSaved(call.id, request.authUser!.id, request.authUser!.name);
+  return response.json({ call });
+});
+
 // Quem mais esta com o chamado aberto e quem salvou por ultimo (aviso na tela do chamado).
 app.post('/api/chamados/:id/presenca', auth, requirePermission('calls.view'), (request: AuthRequest, response) => {
   const parsed = z.object({ editing: z.boolean().default(false) }).safeParse(request.body ?? {});

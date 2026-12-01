@@ -2609,6 +2609,33 @@
 :where(:root:not([data-theme="dark"])) .secondary-button.is-active {
     color: #0845ae
 }
+:where(:root:not([data-theme="dark"])) .cq-clock.is-paused {
+    color: #4b5a6e
+}
+:where(:root:not([data-theme="dark"])) .cq-pause-button {
+    color: #3c4a60
+}
+:where(:root:not([data-theme="dark"])) .cq-pause-button:hover {
+    color: var(--ink)
+}
+:where(:root:not([data-theme="dark"])) .cq-pause-button.is-paused {
+    color: #22324a
+}
+:where(:root:not([data-theme="dark"])) .pause-hint {
+    color: #5f6c80
+}
+:where(:root:not([data-theme="dark"])) .pause-reasons legend {
+    color: #3c4a60
+}
+:where(:root:not([data-theme="dark"])) .pause-reasons label {
+    color: var(--ink)
+}
+:where(:root:not([data-theme="dark"])) .pause-detail {
+    color: #3c4a60
+}
+:where(:root:not([data-theme="dark"])) .pause-detail input {
+    color: var(--ink)
+}
 
 /* sla-analysis.css */
 :where(:root:not([data-theme="dark"])) .sa-dates label, :where(:root:not([data-theme="dark"])) .sa-area {
