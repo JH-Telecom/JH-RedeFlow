@@ -1896,6 +1896,21 @@
 :where(:root:not([data-theme="dark"])) .mt-test-log time {
     color: #5f6c80
 }
+:where(:root:not([data-theme="dark"])) .call-materials header strong {
+    color: var(--ink)
+}
+:where(:root:not([data-theme="dark"])) .call-materials-icon {
+    color: #7a4a00
+}
+:where(:root:not([data-theme="dark"])) .call-materials.is-ok .call-materials-icon {
+    color: #137a4b
+}
+:where(:root:not([data-theme="dark"])) .call-materials ul {
+    color: var(--ink)
+}
+:where(:root:not([data-theme="dark"])) .call-materials li small {
+    color: #5f6c80
+}
 
 /* missing-region.css */
 :where(:root:not([data-theme="dark"])) .sr-notice {
@@ -2718,6 +2733,12 @@
 }
 :where(:root:not([data-theme="dark"])) .pause-detail input {
     color: var(--ink)
+}
+:where(:root:not([data-theme="dark"])) .cq-materials {
+    color: #7a4a00
+}
+:where(:root:not([data-theme="dark"])) .cq-materials.is-ok {
+    color: #137a4b
 }
 
 /* sla-analysis.css */

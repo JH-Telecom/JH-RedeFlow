@@ -1,3 +1,4 @@
+import { callHasMaterials } from './materials.js';
 import { isCallClosed, matchesGigaState, nextGigaPlus } from '../call-status.js';
 import { cancelSupabaseCall, finishSupabaseCall, getSupabaseAdmin, invalidateCallsSnapshot, isSupabaseConfigured, listSupabaseCalls, reopenSupabaseCall, updateSupabaseCall } from "../integrations/supabase/client.js";
 import { resolveOltRegion } from "../integrations/wuzapi/noc-consolidation.js";
@@ -26,7 +27,9 @@ export async function withSupportNames<T extends Call>(rows: T[]): Promise<T[]> 
   return rows.map((call) => (call.supportTechnicianId ? { ...call, supportTechnicianName: names.get(call.supportTechnicianId) } : call));
 }
 
-export type CallQuery = { id?: string; from?: string; to?: string; supervisorId?: string; status?: CallStatus | CallStatus[]; search?: string; region?: string; neighborhood?: string; olt?: string; hasTechnician?: boolean; gigaClosed?: boolean; area?: 'SP' | 'GRU' | 'ALTO_TIETE' | 'ABC'; page?: number; pageSize?: number; sort?: 'openedAt' | 'status' | 'region' | 'technicianName' | 'client' | 'orderNumber'; direction?: 'asc' | 'desc'; };
+export type CallQuery = { id?: string; from?: string; to?: string; supervisorId?: string; status?: CallStatus | CallStatus[]; search?: string; region?: string; neighborhood?: string; olt?: string; hasTechnician?: boolean; gigaClosed?: boolean; area?: 'SP' | 'GRU' | 'ALTO_TIETE' | 'ABC'; page?: number; pageSize?: number; sort?: 'openedAt' | 'status' | 'region' | 'technicianName' | 'client' | 'orderNumber'; direction?: 'asc' | 'desc'; materials?: 'com' | 'sem'; materialRefs?: Set<string>; };
+// Com ou sem baixa de materiais (Finalizados, 01/12/2026): pela lista de ordens com lancamento real.
+const matchesMaterials = (call: Call, query: CallQuery) => !query.materials || !query.materialRefs || callHasMaterials(call, query.materialRefs) === (query.materials === 'com');
 
 export function matchesCallStatus(status: CallStatus, filter?: CallStatus | CallStatus[]) {
   return !filter || (Array.isArray(filter) ? filter : [filter]).includes(status);
@@ -79,7 +82,7 @@ export async function listCalls(status?: CallStatus | CallStatus[], query: CallQ
     // O escopo de supervisor e aplicado no banco (join com technicians.supervisor_id), tanto aqui quanto no PostgreSQL local.
     // Nome do apoio antes do filtro: a pesquisa tambem acha pelo tecnico de apoio.
     const rows = await withSupportNames(await listSupabaseCalls(baseStatus, { from: baseQuery.from, to: baseQuery.to, supervisorId: baseQuery.supervisorId, id: baseQuery.id }));
-    return sortCalls(rows.filter((call) => (!baseQuery.id || call.id === baseQuery.id) && (baseQuery.hasTechnician === undefined || Boolean(call.technicianId) === baseQuery.hasTechnician) && matchesCallSearch(call, baseQuery.search) && (!baseQuery.region || call.region === baseQuery.region) && (!baseQuery.neighborhood || call.bairro === baseQuery.neighborhood) && (!baseQuery.olt || normalizeQueryText(call.olt) === normalizeQueryText(baseQuery.olt)) && matchesCallStatus(call.status, baseQuery.status) && matchesGigaState(call, baseQuery.gigaClosed) && isCallInDateRange(call, baseQuery)), baseQuery);
+    return sortCalls(rows.filter((call) => (!baseQuery.id || call.id === baseQuery.id) && (baseQuery.hasTechnician === undefined || Boolean(call.technicianId) === baseQuery.hasTechnician) && matchesCallSearch(call, baseQuery.search) && (!baseQuery.region || call.region === baseQuery.region) && (!baseQuery.neighborhood || call.bairro === baseQuery.neighborhood) && (!baseQuery.olt || normalizeQueryText(call.olt) === normalizeQueryText(baseQuery.olt)) && matchesCallStatus(call.status, baseQuery.status) && matchesGigaState(call, baseQuery.gigaClosed) && isCallInDateRange(call, baseQuery) && matchesMaterials(call, baseQuery)), baseQuery);
   }
   const rows = (await withSupportNames([...calls.values()])).map((call) => {
     const lastObservationAt = [...observations.values()].filter((observation) => observation.callId === call.id).sort((left, right) => right.createdAt.localeCompare(left.createdAt))[0]?.createdAt;
@@ -90,6 +93,7 @@ export async function listCalls(status?: CallStatus | CallStatus[], query: CallQ
     if (!matchesCallStatus(call.status, baseStatus)) return false;
     if (!matchesGigaState(call, baseQuery.gigaClosed)) return false;
     if (!isCallInDateRange(call, baseQuery)) return false;
+    if (!matchesMaterials(call, baseQuery)) return false;
     if (baseQuery.region && call.region !== baseQuery.region) return false;
     if (baseQuery.neighborhood && call.bairro !== baseQuery.neighborhood) return false;
     if (baseQuery.olt && normalizeQueryText(call.olt) !== normalizeQueryText(baseQuery.olt)) return false;

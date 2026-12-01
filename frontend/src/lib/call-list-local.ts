@@ -41,6 +41,7 @@ export function filterCalls(calls: FullCall[], status: CallStatus | CallStatus[]
     && (!query.region || call.region === query.region)
     && (!query.neighborhood || call.bairro === query.neighborhood)
     && (!query.area || call.area === query.area)
+    && (!query.materials || call.hasMaterials === undefined || call.hasMaterials === (query.materials === "com"))
     && matchesCallSearch(call, query.search));
 }
 

@@ -112,7 +112,7 @@ export function MaterialsTestPage() {
           <button type="button" className="primary-button compact" onClick={() => void run(() => api.createMaterialTestOrders())} disabled={busy}><FlaskConical size={15} aria-hidden="true" /> Criar chamados de teste</button>
         </div>
       </div>
-      <div className="mt-test-banner" role="note"><b>TESTE</b> Só lê o grupo de teste{data ? ` (${data.testChat})` : ""}, só cards de baixa, e só lança nos chamados de teste abaixo. Nada daqui entra no Consumo de materiais real nem nos indicadores.</div>
+      <div className="mt-test-banner" role="note"><b>TESTE</b> Só lê o grupo de teste{data ? ` (${data.testChat})` : ""}, só cards de baixa, e só de chamados do nosso sistema (BDESK de chamado nosso ou dos chamados de teste abaixo); baixa de outra equipe, como a de MOP da Giga, é ignorada. Os lançamentos daqui ficam marcados como teste: não entram no Consumo de materiais real nem nos indicadores.</div>
       {error && <div className="form-error" role="alert">{error}</div>}
 
       {!data ? <div className="dv-empty">Carregando...</div> : !data.orders.length ? (

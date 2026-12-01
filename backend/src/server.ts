@@ -45,7 +45,7 @@ import { dueSoonCalls } from './due-soon.js';
 import { extensionVersions, healthChecks, STUCK_REASON_LABEL, stuckOfsCalls } from './integration-health.js';
 import { BELL_WINDOW_MINUTES, nearDeadlineCalls, WHATSAPP_WINDOW_MINUTES, whatsappAlertText } from './sla-alerts.js';
 import { listIntegrationEvents, recordIntegrationEvent } from './store/integration-events.js';
-import { addMaterialUsage, clearMaterialTests, createMaterialTestOrders, deleteAutomaticUsage, deleteMaterialUsage, importMaterialSheet, listMaterialCatalog, listMaterialTestOrders, listMaterialUsage, materialUsageForOrders, updateMaterialUsage } from './store/materials.js';
+import { callHasMaterials, materialOrderRefs, orderRefTokens, addMaterialUsage, clearMaterialTests, createMaterialTestOrders, deleteAutomaticUsage, deleteMaterialUsage, importMaterialSheet, listMaterialCatalog, listMaterialTestOrders, listMaterialUsage, materialUsageForOrders, updateMaterialUsage } from './store/materials.js';
 import { isMaterialsCard, materialsFromCard } from './materials-card.js';
 import { sendWhatsAppImage, sendWhatsAppText, whatsappConfig } from './integrations/wuzapi/sender.js';
 import { weeklyIgpText } from './weekly-igp.js';
@@ -1039,6 +1039,7 @@ app.get('/api/chamados', auth, requirePermission('calls.view'), async (request: 
   const hasTechnician = rawHasTechnician === undefined ? undefined : rawHasTechnician === 'true';
   // GIGA+ aberto (Em atendimento) ou concluido no OFS (Finalizados).
   const gigaClosed = request.query.gigaClosed === 'true' ? true : request.query.gigaClosed === 'false' ? false : undefined;
+  const materials = request.query.materiais === 'com' || request.query.materiais === 'sem' ? request.query.materiais : undefined;
   const sortOptions = ['openedAt', 'status', 'region', 'technicianName', 'client', 'orderNumber'] as const;
   type CallSortKey = typeof sortOptions[number];
   const sort: CallSortKey = typeof request.query.sort === 'string' && (sortOptions as readonly string[]).includes(request.query.sort)
@@ -1054,13 +1055,16 @@ app.get('/api/chamados', auth, requirePermission('calls.view'), async (request: 
     // Lista inteira da fila (18/11/2026): a tela guarda e filtra/pesquisa/ordena/pagina no navegador, sem ir ao banco a
     // cada busca. Vem com a area do IGP de cada chamado. Acima de FULL_LIST_MAX chamados volta truncated e a tela
     // usa a busca paginada no servidor (ex.: Finalizados sem periodo).
+    // Cada chamado leva hasMaterials (tem baixa de materiais lancada); sem a tabela de materiais, fica sem o campo.
+    const materialRefs = await materialOrderRefs().catch(() => undefined);
+    const withMaterials = <T extends Call>(call: T) => (materialRefs ? { ...call, hasMaterials: callHasMaterials(call, materialRefs) } : call);
     if (request.query.full === 'true') {
       const all = await listCalls(statuses.length ? statuses as CallStatus[] : undefined, { ...scopedQuery, hasTechnician, gigaClosed });
       if (all.length > FULL_LIST_MAX) return response.json({ calls: [], total: all.length, truncated: true });
-      return response.json({ calls: all.map((call) => ({ ...call, area: classifyCallArea(call) })), total: all.length, truncated: false });
+      return response.json({ calls: all.map((call) => withMaterials({ ...call, area: classifyCallArea(call) })), total: all.length, truncated: false });
     }
-    const result = await listCallsPage(statuses.length ? statuses as CallStatus[] : undefined, { ...scopedQuery, search, region, neighborhood, olt, hasTechnician, gigaClosed, area, sort, direction }, page, pageSize);
-    return response.json(result);
+    const result = await listCallsPage(statuses.length ? statuses as CallStatus[] : undefined, { ...scopedQuery, search, region, neighborhood, olt, hasTechnician, gigaClosed, area, sort, direction, materials, materialRefs }, page, pageSize);
+    return response.json({ ...result, calls: result.calls.map(withMaterials) });
   } catch (error) { return response.status(400).json({ message: error instanceof Error ? error.message : 'Nao foi possivel carregar os chamados.' }); }
 });
 // Faixa de alerta: chamados ativos que estouram as 6h nos proximos 30 min (respeita o escopo do supervisor).
@@ -1193,6 +1197,18 @@ app.patch('/api/chamados/:id', auth, requirePermission('calls.edit'), async (req
   markCallSaved(call.id, request.authUser!.id, request.authUser!.name);
   return response.json({ call });
 });
+// Materiais lancados no chamado (pelo BDESK ou pela OS), para a tela do chamado.
+app.get('/api/chamados/:id/materiais', auth, requirePermission('calls.view'), async (request, response) => {
+  try {
+    const call = await getCall(String(request.params.id));
+    if (!call) return response.status(404).json({ message: 'Chamado nao encontrado.' });
+    const refs = [...new Set([call.bdesk, call.orderNumber].map((value) => String(value ?? '').trim()).filter(Boolean))];
+    const tokens = new Set(refs.flatMap(orderRefTokens));
+    const rows = (await materialUsageForOrders(refs, false)).filter((row) => orderRefTokens(row.orderRef).some((token) => tokens.has(token)));
+    return response.json({ rows, orderRef: call.bdesk || call.orderNumber });
+  } catch (error) { return response.status(500).json({ message: error instanceof Error ? error.message : 'Nao foi possivel carregar os materiais.' }); }
+});
+
 // Pausa (01/12/2026): o mesario pausa a ordem por um motivo e o relogio de prazo da fila para; retomar soma o tempo
 // pausado. So chamado em andamento. Fica no historico do chamado (Pausa / Motivo da pausa / Minutos pausados).
 app.post('/api/chamados/:id/pausa', auth, requirePermission('calls.edit'), async (request: AuthRequest, response) => {
@@ -2560,24 +2576,31 @@ async function processMaterialsCard(text: string, isTest: boolean) {
     await recordIntegrationEvent('materials_test', false, 'Card de baixa sem número de BDESK', { text: excerpt }).catch(() => undefined);
     return { ok: false, message: 'Card de baixa sem número de BDESK.' };
   }
-  const order = (await listMaterialTestOrders()).find((item) => item.orderRef === card.bdesk);
-  if (isTest && !order) {
-    await recordIntegrationEvent('materials_test', false, `BDESK ${card.bdesk} não é um chamado de teste`, { bdesk: card.bdesk, items, method, technician: card.technician, text: excerpt }).catch(() => undefined);
-    return { ok: false, message: `BDESK ${card.bdesk} não é um chamado de teste.` };
+  // So chamado do nosso sistema (01/12/2026): no grupo tambem tem baixa da equipe de MOP da Giga, que nao e nossa.
+  // No teste vale tambem o chamado de teste (900101...). Os lancamentos do teste ficam marcados como teste.
+  const order = isTest ? (await listMaterialTestOrders()).find((item) => item.orderRef === card.bdesk) : undefined;
+  const call = order ? undefined : (await listCalls()).find((item) => item.status !== 'Cancelado' && [...orderRefTokens(item.bdesk), ...orderRefTokens(item.orderNumber)].includes(card.bdesk!));
+  if (!order && !call) {
+    await recordIntegrationEvent('materials_test', false, `BDESK ${card.bdesk} não é chamado do sistema (ignorado)`, { bdesk: card.bdesk, items, method, technician: card.technician, text: excerpt }).catch(() => undefined);
+    return { ok: false, message: `BDESK ${card.bdesk} não é chamado do sistema: ignorado (pode ser da equipe de MOP da Giga).` };
   }
   await deleteAutomaticUsage(card.bdesk, isTest);
-  const rows = await addMaterialUsage(items.map((item) => ({ technician: order?.technician || card.technician || '', usedOn: toOperationalDate(), orderRef: card.bdesk!, material: item.material, quantity: item.quantity, source: 'automatico' as const, note: `Card de baixa (${method === 'ia' ? 'IA' : 'regras'})` })), 'Automação (card de baixa)', isTest);
+  const rows = await addMaterialUsage(items.map((item) => ({ technician: order?.technician || call?.technicianName || card.technician || '', usedOn: toOperationalDate(), orderRef: card.bdesk!, material: item.material, quantity: item.quantity, source: 'automatico' as const, note: `Card de baixa (${method === 'ia' ? 'IA' : 'regras'})` })), 'Automação (card de baixa)', isTest);
   const summary = items.length ? `BDESK ${card.bdesk}: ${items.length} material(is) lançado(s) (${method === 'ia' ? 'IA' : 'regras'})` : `BDESK ${card.bdesk}: card lido, mas nenhum material reconhecido`;
-  await recordIntegrationEvent('materials_test', items.length > 0, summary, { bdesk: card.bdesk, items, method, technician: card.technician, cableFibers: card.cableFibers, fusions: card.fusions, text: excerpt }).catch(() => undefined);
+  await recordIntegrationEvent('materials_test', items.length > 0, summary, { bdesk: card.bdesk, callId: call?.id ?? null, orderNumber: call?.orderNumber ?? null, items, method, technician: card.technician, cableFibers: card.cableFibers, fusions: card.fusions, text: excerpt }).catch(() => undefined);
   console.log(`[Materiais${isTest ? ' TESTE' : ''}] ${summary}`);
   return { ok: items.length > 0, message: summary, rows: rows.length };
 }
 app.get('/api/materiais/teste', auth, requirePermission('settings.manage'), async (_request, response) => {
   try {
     const orders = await listMaterialTestOrders();
-    const usage = await materialUsageForOrders(orders.map((order) => order.orderRef), true);
-    const events = (await listIntegrationEvents(24 * 7, ['materials_test'], { limit: 50 })).map((event) => ({ id: event.id, ok: event.ok, summary: event.summary, createdAt: event.createdAt, details: event.details }));
-    return response.json({ orders, usage, events, testChat: materialsTestChat });
+    const events = await listIntegrationEvents(24 * 7, ['materials_test'], { limit: 50 });
+    const realRefs = [...new Set(events.map((event) => String((event.details as { bdesk?: string })?.bdesk ?? '')).filter((ref) => ref && !orders.some((order) => order.orderRef === ref)))];
+    const usage = await materialUsageForOrders([...orders.map((order) => order.orderRef), ...realRefs], true);
+    const allCalls = realRefs.length ? await listCalls() : [];
+    const realOrders = realRefs.map((ref) => allCalls.find((item) => [...orderRefTokens(item.bdesk), ...orderRefTokens(item.orderNumber)].includes(ref))).filter((item): item is Call => Boolean(item))
+      .map((item) => ({ id: item.id, orderRef: [...orderRefTokens(item.bdesk), ...orderRefTokens(item.orderNumber)].find((token) => realRefs.includes(token))!, technician: item.technicianName || '', finishedAt: item.executedAt || item.openedAt, description: `Chamado do sistema · ${item.orderNumber} · ${item.status}`, createdAt: item.openedAt, real: true }));
+    return response.json({ orders: [...orders, ...realOrders], usage, events: events.map((event) => ({ id: event.id, ok: event.ok, summary: event.summary, createdAt: event.createdAt, details: event.details })), testChat: materialsTestChat });
   } catch (error) { return materialsFail(response, error, 'Não foi possível carregar o teste.'); }
 });
 app.post('/api/materiais/teste/chamados', auth, requirePermission('settings.manage'), async (_request, response) => {

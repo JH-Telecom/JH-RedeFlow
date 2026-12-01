@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { useSearchParams } from "react-router-dom";
 import { Boxes, FileSpreadsheet, Pencil, Plus, RefreshCw, Trash2, Upload, X } from "lucide-react";
 import { api, type MaterialFilters, type MaterialLine, type MaterialUsage } from "../api";
 import { readSheetMaterials } from "../lib/materials-sheet";
@@ -13,10 +14,10 @@ const brDate = (iso: string | null) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5
 const SOURCE_LABEL = { planilha: "Planilha", manual: "Lançado aqui", automatico: "Automático" } as const;
 type DraftLine = { material: string; quantity: string };
 
-function LaunchForm({ technicians, onClose, onSaved }: { technicians: string[]; onClose: () => void; onSaved: (count: number) => void }) {
-  const [technician, setTechnician] = useState("");
+function LaunchForm({ technicians, initial, onClose, onSaved }: { technicians: string[]; initial?: { orderRef?: string; technician?: string }; onClose: () => void; onSaved: (count: number) => void }) {
+  const [technician, setTechnician] = useState(initial?.technician ?? "");
   const [usedOn, setUsedOn] = useState(today());
-  const [orderRef, setOrderRef] = useState("");
+  const [orderRef, setOrderRef] = useState(initial?.orderRef ?? "");
   const [lines, setLines] = useState<DraftLine[]>([{ material: "", quantity: "" }]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -87,14 +88,16 @@ export function MaterialsPage() {
   const permissions = session() ?? [];
   const canEdit = permissions.includes("calls.edit");
   const canImport = permissions.includes("settings.manage");
-  const [filters, setFilters] = useState<MaterialFilters>({});
-  const [applied, setApplied] = useState<MaterialFilters>({});
+  const [params] = useSearchParams();
+  const fromCall = { orderRef: params.get("ordem") || undefined, technician: params.get("tecnico") || undefined };
+  const [filters, setFilters] = useState<MaterialFilters>(() => (fromCall.orderRef ? { ordem: fromCall.orderRef } : {}));
+  const [applied, setApplied] = useState<MaterialFilters>(() => (fromCall.orderRef ? { ordem: fromCall.orderRef } : {}));
   const [page, setPage] = useState(1);
   const [data, setData] = useState<{ rows: MaterialUsage[]; total: number } | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [notice, setNotice] = useState("");
-  const [launching, setLaunching] = useState(false);
+  const [launching, setLaunching] = useState(() => params.get("lancar") === "1" && canEdit);
   const [editing, setEditing] = useState<string | null>(null);
   const [catalog, setCatalog] = useState<string[]>([]);
   const [technicians, setTechnicians] = useState<string[]>([]);
@@ -175,7 +178,7 @@ export function MaterialsPage() {
       {error && <div className="form-error" role="alert">{error}</div>}
       <datalist id="mt-catalog">{catalog.map((item) => <option key={item} value={item} />)}</datalist>
       <datalist id="mt-technicians">{technicians.map((name) => <option key={name} value={name} />)}</datalist>
-      {launching && <LaunchForm technicians={technicians} onClose={() => setLaunching(false)} onSaved={(count) => { setLaunching(false); say(`${count} material(is) lançado(s).`); setPage(1); void load(); }} />}
+      {launching && <LaunchForm technicians={technicians} initial={fromCall} onClose={() => setLaunching(false)} onSaved={(count) => { setLaunching(false); say(`${count} material(is) lançado(s).`); setPage(1); void load(); }} />}
 
       <form className="panel mt-filters" onSubmit={apply} aria-label="Filtros">
         <label>De<input type="date" value={filters.de ?? ""} onChange={(event) => setFilters({ ...filters, de: event.target.value })} /></label>

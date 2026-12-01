@@ -265,3 +265,7 @@
 .pause-actions .primary-button.compact { min-height: 34px; padding: 0 14px; font-size: 13px; box-shadow: none; }
 .pause-reasons label { justify-content: flex-start; text-align: left; }
 .pause-reasons input[type="radio"] { flex: none; width: 16px; min-width: 16px; height: 16px; min-height: 0; margin: 0; padding: 0; accent-color: var(--blue); }
+
+/* Finalizados: com ou sem baixa de materiais (01/12/2026). */
+.cq-materials { display: block; width: fit-content; margin-top: 4px; padding: 1px 7px; border-radius: 999px; background: #fff3dc; color: #7a4a00; font-size: 11px; font-weight: 700; }
+.cq-materials.is-ok { background: #e3f6ec; color: #137a4b; }

@@ -246,6 +246,9 @@ export function CallsPage({ status, title, assignedOnly = false, unassignedOnly 
   const [areaFilter, setAreaFilter] = useState<AreaFilter>((initialState as { areaFilter?: AreaFilter }).areaFilter ?? "Todas");
   const [neighborhoodFilter, setNeighborhoodFilter] = useState(initialState.neighborhoodFilter ?? "Todos");
   const [oltFilter, setOltFilter] = useState(initialState.oltFilter ?? "Todas");
+  // Finalizados: com ou sem baixa de materiais (Consumo de materiais), 01/12/2026.
+  const [materialsFilter, setMaterialsFilter] = useState<"Todos" | "com" | "sem">(closedOnly ? ((initialState as { materialsFilter?: "Todos" | "com" | "sem" }).materialsFilter ?? "Todos") : "Todos");
+  const materialsParam = closedOnly && materialsFilter !== "Todos" ? materialsFilter : undefined;
   const [availableOlts, setAvailableOlts] = useState<string[]>([]);
   const savedStatusFilter = initialState.statusFilter ?? "Todos";
   const initialStatusFilter = unassignedOnly ? "Aberto" : assignedOnly && savedStatusFilter !== "Todos" && savedStatusFilter !== "GIGA+" && !attendanceStatusOptions.includes(savedStatusFilter as CallStatus) ? "Todos" : savedStatusFilter;
@@ -277,8 +280,8 @@ export function CallsPage({ status, title, assignedOnly = false, unassignedOnly 
 
   // O tempo na fila mostra minutos: redesenhar a tabela a cada 30 s basta (antes era a cada segundo).
   useEffect(() => { const interval = window.setInterval(() => { if (document.visibilityState === "visible") setClock(Date.now()); }, 30_000); return () => window.clearInterval(interval); }, []);
-  useEffect(() => { writeCallsPageState(pageKey, { query, statusFilter, regionFilter, areaFilter, neighborhoodFilter, oltFilter, dateRange, showFilters, callsPage, sortState }); }, [pageKey, sortState, query, statusFilter, regionFilter, areaFilter, neighborhoodFilter, oltFilter, dateRange, showFilters, callsPage]);
-  useEffect(() => { setCallsPage(1); }, [sortState, searchQuery, statusFilter, regionFilter, areaFilter, neighborhoodFilter, oltFilter, dateRange.from, dateRange.to, status, teamScoped, closedOnly, assignedOnly]);
+  useEffect(() => { writeCallsPageState(pageKey, { query, statusFilter, regionFilter, areaFilter, neighborhoodFilter, oltFilter, materialsFilter, dateRange, showFilters, callsPage, sortState }); }, [pageKey, sortState, query, statusFilter, regionFilter, areaFilter, neighborhoodFilter, oltFilter, materialsFilter, dateRange, showFilters, callsPage]);
+  useEffect(() => { setCallsPage(1); }, [sortState, searchQuery, statusFilter, regionFilter, areaFilter, neighborhoodFilter, oltFilter, materialsFilter, dateRange.from, dateRange.to, status, teamScoped, closedOnly, assignedOnly]);
   // Imagem para WhatsApp: montada a partir dos dados (gerador unico em lib/report-image.ts), com letra grande,
   // poucas colunas e etiquetas coloridas para prazo e status.
   async function copyTableAsImage() {
@@ -358,6 +361,7 @@ export function CallsPage({ status, title, assignedOnly = false, unassignedOnly 
     hasTechnician: assignedOnly ? (choice === "GIGA+" ? undefined : true) : unassignedOnly ? false : undefined,
     // GIGA+ em aberto fica em Em atendimento; concluido no OFS, em Finalizados.
     gigaClosed: closedOnly ? true : assignedOnly ? false : undefined,
+    materials: materialsParam,
     ...queueOrder,
   });
   function toggleSort(key: CallSortKey) {
@@ -388,6 +392,7 @@ export function CallsPage({ status, title, assignedOnly = false, unassignedOnly 
           "Técnico": call.technicianName || "", Supervisor: call.supervisorName || "", Status: call.status, "Status OFS": call.ofsStatus || "",
           Abertura: spDate(call.openedAt), "Data Fim": spDate(call.executedAt),
           "Motivo de fechamento": call.closingReason || "", Submotivo: call.closingSubreason || "", "Tipo do cabo": call.cableType || "",
+          ...(closedView ? { Materiais: call.hasMaterials === undefined ? "" : call.hasMaterials ? "Com baixa" : "Sem baixa" } : {}),
           "Tempo (h)": Math.round((minutes / 60) * 10) / 10,
           Prazo: sla === "outlier" ? "Outlier" : sla === "late" ? "Fora do prazo" : "No prazo",
         };
@@ -435,6 +440,7 @@ export function CallsPage({ status, title, assignedOnly = false, unassignedOnly 
         olt: oltFilter === "Todas" ? undefined : oltFilter,
         hasTechnician: assignedOnly ? (statusFilter === "GIGA+" ? undefined : true) : unassignedOnly ? false : undefined,
         gigaClosed: closedOnly ? true : assignedOnly ? false : undefined,
+        materials: materialsParam,
         page: callsPage,
         pageSize: CALLS_PAGE_SIZE,
         ...queueOrder,
@@ -458,7 +464,7 @@ export function CallsPage({ status, title, assignedOnly = false, unassignedOnly 
     const requestRegion = regionFilter === "Todas" ? undefined : regionFilter;
     const requestNeighborhood = neighborhoodFilter === "Todos" ? undefined : neighborhoodFilter;
     const requestOlt = oltFilter === "Todas" ? undefined : oltFilter;
-    const cacheKey = JSON.stringify({ status: requestStatus, from: dateRange.from, to: dateRange.to, teamScope: teamScoped, search: searchQuery, region: requestRegion, area: areaFilter, neighborhood: requestNeighborhood, olt: requestOlt, hasTechnician: assignedOnly ? (statusFilter === "GIGA+" ? undefined : true) : unassignedOnly ? false : undefined, page: callsPage, pageSize: CALLS_PAGE_SIZE, order: queueOrder, closedOnly, assignedOnly, unassignedOnly });
+    const cacheKey = JSON.stringify({ status: requestStatus, from: dateRange.from, to: dateRange.to, teamScope: teamScoped, search: searchQuery, region: requestRegion, area: areaFilter, neighborhood: requestNeighborhood, olt: requestOlt, materials: materialsParam, hasTechnician: assignedOnly ? (statusFilter === "GIGA+" ? undefined : true) : unassignedOnly ? false : undefined, page: callsPage, pageSize: CALLS_PAGE_SIZE, order: queueOrder, closedOnly, assignedOnly, unassignedOnly });
     const cached = callsPageCache.get(cacheKey);
     if (cached && Date.now() < cached.expiresAt) {
       if (active) {
@@ -484,6 +490,7 @@ export function CallsPage({ status, title, assignedOnly = false, unassignedOnly 
         olt: requestOlt,
         hasTechnician: assignedOnly ? (statusFilter === "GIGA+" ? undefined : true) : unassignedOnly ? false : undefined,
         gigaClosed: closedOnly ? true : assignedOnly ? false : undefined,
+        materials: materialsParam,
         page: callsPage,
         pageSize: CALLS_PAGE_SIZE,
         ...queueOrder,
@@ -505,7 +512,7 @@ export function CallsPage({ status, title, assignedOnly = false, unassignedOnly 
       });
 
     return () => { active = false; };
-  }, [status, assignedOnly, unassignedOnly, closedOnly, teamScoped, searchQuery, statusFilter, regionFilter, areaFilter, neighborhoodFilter, oltFilter, dateRange.from, dateRange.to, callsPage, sortState, localMode, waitingBase]);
+  }, [status, assignedOnly, unassignedOnly, closedOnly, teamScoped, searchQuery, statusFilter, regionFilter, areaFilter, neighborhoodFilter, oltFilter, materialsFilter, dateRange.from, dateRange.to, callsPage, sortState, localMode, waitingBase]);
 
   const [pauseCall, setPauseCall] = useState<Call | null>(null);
   const canEditCalls = (() => {
@@ -555,7 +562,7 @@ export function CallsPage({ status, title, assignedOnly = false, unassignedOnly 
     }, 250);
     return () => { active = false; window.clearTimeout(timer); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [status, assignedOnly, unassignedOnly, closedOnly, teamScoped, searchQuery, regionFilter, areaFilter, neighborhoodFilter, oltFilter, dateRange.from, dateRange.to, totalCalls, countsVersion, localMode, waitingBase]);
+  }, [status, assignedOnly, unassignedOnly, closedOnly, teamScoped, searchQuery, regionFilter, areaFilter, neighborhoodFilter, oltFilter, materialsFilter, dateRange.from, dateRange.to, totalCalls, countsVersion, localMode, waitingBase]);
   // Modo local: lista, total, paginas, OLTs e contagem das abas saem da lista guardada.
   useEffect(() => {
     if (!localAll) return;
@@ -567,7 +574,7 @@ export function CallsPage({ status, title, assignedOnly = false, unassignedOnly 
     setError("");
     if (statusChoices.length) setStatusCounts(Object.fromEntries(statusChoices.map((choice) => [choice, localCallsCount(localAll, statusesFor(choice), listFilters(choice))])));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [localAll, statusFilter, searchQuery, regionFilter, areaFilter, neighborhoodFilter, oltFilter, callsPage, sortState]);
+  }, [localAll, statusFilter, searchQuery, regionFilter, areaFilter, neighborhoodFilter, oltFilter, materialsFilter, callsPage, sortState]);
   useEffect(() => { if (base.error && fullEnabled && !base.data) setError(base.error); }, [base.error, fullEnabled, base.data]);
   const activeFilters = [
     !unassignedOnly && statusFilter !== "Todos",
@@ -575,6 +582,7 @@ export function CallsPage({ status, title, assignedOnly = false, unassignedOnly 
     areaFilter !== "Todas",
     neighborhoodFilter !== "Todos",
     oltFilter !== "Todas",
+    materialsFilter !== "Todos",
     Boolean(dateRange.from || dateRange.to),
     Boolean(query.trim()),
   ].filter(Boolean).length;
@@ -584,6 +592,7 @@ export function CallsPage({ status, title, assignedOnly = false, unassignedOnly 
     setAreaFilter("Todas");
     setNeighborhoodFilter("Todos");
     setOltFilter("Todas");
+    setMaterialsFilter("Todos");
     setDateRange({ from: "", to: "" });
     setQuery("");
   }
@@ -665,6 +674,9 @@ export function CallsPage({ status, title, assignedOnly = false, unassignedOnly 
             <FilterField label="OLT" active={oltFilter !== "Todas"}>
               <select value={oltFilter} onChange={(event) => setOltFilter(event.target.value)}><option value="Todas">Todas as OLTs</option>{olts.map((olt) => <option key={olt} value={olt}>{olt}</option>)}</select>
             </FilterField>
+            {closedView && <FilterField label="Materiais" active={materialsFilter !== "Todos"}>
+              <select value={materialsFilter} onChange={(event) => setMaterialsFilter(event.target.value as "Todos" | "com" | "sem")}><option value="Todos">Todos</option><option value="sem">Sem baixa de materiais</option><option value="com">Com baixa de materiais</option></select>
+            </FilterField>}
             <FilterField label={closedView ? "Encerrados de" : "Abertos de"} active={Boolean(dateRange.from)}>
               <input type="date" value={dateRange.from} max={dateRange.to || undefined} onChange={(event) => setDateRange({ ...dateRange, from: event.target.value })} />
             </FilterField>
@@ -710,7 +722,7 @@ export function CallsPage({ status, title, assignedOnly = false, unassignedOnly 
                       <td data-label="Abertura">{shortDateTime(call.openedAt)}</td>
                       <td data-label="Data Fim">{formatCallTimestamp(call.executedAt)}</td>
                       <td data-label="Tempo total"><QueueClock openedAt={call.openedAt} endedAt={call.executedAt} closed type={call.type} /></td>
-                      <td data-label="Status">{statusSelect(call)}</td>
+                      <td data-label="Status">{statusSelect(call)}{call.hasMaterials !== undefined && call.status !== "Cancelado" && <small className={`cq-materials${call.hasMaterials ? " is-ok" : ""}`}>{call.hasMaterials ? "Com materiais" : "Sem materiais"}</small>}</td>
                     </> : assignedOnly ? <>
                       {orderCell(call)}{technicianCell(call)}
                       <td data-label="Na fila"><QueueClock openedAt={call.openedAt} type={call.type} call={call} /><small className="table-subtext">desde {shortDateTime(call.openedAt)}</small>{pauseControl(call)}</td>

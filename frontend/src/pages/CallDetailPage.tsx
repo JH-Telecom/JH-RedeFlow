@@ -8,6 +8,7 @@ import { CopyText } from "../components/CopyText";
 import { MentionTextarea, withMentions } from "../components/MentionTextarea";
 import { TechnicianSuggestions } from "../components/AssistWidgets";
 import { CallTimeline } from "../components/CallTimeline";
+import { CallMaterials } from "../components/CallMaterials";
 import { ChecklistBox } from "../components/FieldAdmin";
 import { checklistForType, type ChecklistTemplate } from "../api";
 import { operationalRegions } from "../lib/constants";
@@ -234,6 +235,7 @@ export function CallDetailBase() {
       <CallPresence callId={call.id} editing={unsavedRef.current} />
       <RepeatBanner callId={call.id} />
       <CallTimeline call={call} />
+      <CallMaterials call={call} />
       <div className="detail-layout" data-save-scope>
         <section className="panel detail-main">
           <div className="panel-heading">

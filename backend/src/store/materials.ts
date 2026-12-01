@@ -68,6 +68,7 @@ export async function materialUsageForOrders(orderRefs: string[], isTest: boolea
 
 export async function addMaterialUsage(inputs: MaterialUsageInput[], actor: string, isTest = false): Promise<MaterialUsage[]> {
   if (!inputs.length) return [];
+  if (!isTest) invalidateMaterialRefs();
   const catalog = await listMaterialCatalog();
   const now = new Date().toISOString();
   const rows = inputs.map((input) => ({ technician: input.technician.trim(), used_on: input.usedOn || null, order_ref: input.orderRef.trim(), material: input.material.trim(), material_code: codeFor(catalog, input.material), quantity: input.quantity.trim(), quantity_value: quantityNumber(input.quantity), source: input.source ?? 'manual', is_test: isTest, note: input.note?.trim() || null, created_by: actor }));
@@ -86,6 +87,7 @@ export async function addMaterialUsage(inputs: MaterialUsageInput[], actor: stri
 }
 
 export async function updateMaterialUsage(id: string, patch: Partial<MaterialUsageInput>): Promise<MaterialUsage | null> {
+  invalidateMaterialRefs();
   const catalog = patch.material !== undefined ? await listMaterialCatalog() : [];
   const changes: Record<string, unknown> = { updated_at: new Date().toISOString() };
   if (patch.technician !== undefined) changes.technician = patch.technician.trim();
@@ -106,6 +108,7 @@ export async function updateMaterialUsage(id: string, patch: Partial<MaterialUsa
 }
 
 export async function deleteMaterialUsage(id: string): Promise<boolean> {
+  invalidateMaterialRefs();
   if (!isSupabaseConfigured()) { const index = memory.findIndex((row) => row.id === id); if (index >= 0) memory.splice(index, 1); return index >= 0; }
   const { data, error } = await db().from('material_usage').delete().eq('id', id).select('id');
   if (error) throw new Error(missing(error.message));
@@ -160,4 +163,29 @@ export async function deleteAutomaticUsage(orderRef: string, isTest: boolean): P
   if (!isSupabaseConfigured()) { for (let index = memory.length - 1; index >= 0; index -= 1) if (memory[index].orderRef === orderRef && memory[index].isTest === isTest && memory[index].source === 'automatico') memory.splice(index, 1); return; }
   const { error } = await db().from('material_usage').delete().eq('order_ref', orderRef).eq('is_test', isTest).eq('source', 'automatico');
   if (error) throw new Error(missing(error.message));
+}
+
+// ---- Chamado com ou sem baixa de materiais (01/12/2026) ----
+// A ordem da planilha e o BDESK (692453) ou a OS (501053046330102); as vezes duas juntas ("407981 / 407878").
+// Compara por pedacos numericos/alfanumericos de 4+ caracteres, em maiusculas.
+export function orderRefTokens(ref: string | null | undefined) {
+  return String(ref ?? '').toUpperCase().split(/[^0-9A-Z]+/).filter((token) => token.length >= 4);
+}
+let refsCache: { refs: Set<string>; at: number } | null = null;
+export function invalidateMaterialRefs() { refsCache = null; }
+export async function materialOrderRefs(): Promise<Set<string>> {
+  if (refsCache && Date.now() - refsCache.at < 60_000) return refsCache.refs;
+  let list: string[];
+  if (!isSupabaseConfigured()) list = memory.filter((row) => !row.isTest).map((row) => row.orderRef);
+  else {
+    const { data, error } = await db().rpc('material_order_refs');
+    if (error) throw new Error(missing(/material_order_refs/.test(error.message) ? 'Falta a migração 202612010004_material_order_refs no banco.' : error.message));
+    list = Array.isArray(data) ? data as string[] : [];
+  }
+  const refs = new Set(list.flatMap(orderRefTokens));
+  refsCache = { refs, at: Date.now() };
+  return refs;
+}
+export function callHasMaterials(call: { bdesk?: string; orderNumber?: string }, refs: Set<string>) {
+  return [...orderRefTokens(call.bdesk), ...orderRefTokens(call.orderNumber)].some((token) => refs.has(token));
 }

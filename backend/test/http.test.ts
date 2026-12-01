@@ -1108,6 +1108,39 @@ test('materials test: a closing card in the test group fills the test order and 
   assert.equal((await fetch(`${baseUrl}/api/materiais/teste/limpar`, { method: 'POST', headers })).status, 200);
 });
 
+test('materials: only cards of calls in our system are taken; real launches mark the call and the with/without filter works', async () => {
+  const session = await (await fetch(`${baseUrl}/api/auth/login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: 'admin@jhtelecom.com', password: 'RedeFlow@2026' }) })).json() as { token: string };
+  const headers = { 'content-type': 'application/json', authorization: `Bearer ${session.token}` };
+  const send = async (id: string, text: string) => {
+    const body = JSON.stringify({ jsonData: JSON.stringify({ type: 'Message', event: { Info: { ID: id, Chat: '120363422003961917@g.us', Sender: '551188888888@s.whatsapp.net', IsGroup: true }, Message: { conversation: text } } }) });
+    return await (await fetch(`${baseUrl}/api/integrations/wuzapi/webhook?token=test-webhook-token`, { method: 'POST', headers: { 'content-type': 'application/json' }, body })).json() as { status?: string; ok?: boolean; message?: string };
+  };
+  const card = (bdesk: string) => `📋 RESUMO DA BAIXA\n👷 Técnico: Teste\n🎫 BDESK: ${bdesk}\n🛠️ Causa da falha fibra quebrada\n✅ Tratativa: refeito as fusoes\n🔧 Qtd. fusão: 2\n🔌 Cabos manuseados: 12\n📦 Materiais:\n2 tubetes`;
+  // Equipe de MOP da Giga: BDESK que nao e chamado nosso.
+  const mop = await send('materials-mop', card('5554443'));
+  assert.equal(mop.status, 'materials_test');
+  assert.equal(mop.ok, false);
+  assert.match(mop.message || '', /não é chamado do sistema/);
+  const finished = (await (await fetch(`${baseUrl}/api/chamados?pageSize=100`, { headers })).json() as { calls: { id: string; bdesk: string; orderNumber: string; hasMaterials?: boolean }[] }).calls;
+  const target = finished.find((call) => /\d{4,}/.test(call.bdesk || ''))!;
+  assert.ok(target, 'precisa de um chamado com BDESK ou ordem numerica no modo demonstração');
+  assert.equal(target.hasMaterials, false);
+  const bdeskDigits = target.bdesk.match(/\d{4,}/)![0];
+  const ours = await send('materials-ours', card(bdeskDigits));
+  assert.equal(ours.ok, true);
+  // Lancamento do teste nao marca o chamado como "com materiais".
+  const stillWithout = (await (await fetch(`${baseUrl}/api/chamados?pageSize=100&materiais=sem`, { headers })).json() as { calls: { id: string }[] }).calls;
+  assert.equal(stillWithout.some((call) => call.id === target.id), true);
+  assert.equal((await fetch(`${baseUrl}/api/materiais`, { method: 'POST', headers, body: JSON.stringify({ linhas: [{ technician: 'Teste', usedOn: '2026-12-01', orderRef: target.bdesk || target.orderNumber, material: 'PROTETOR EMENDA TERMOCONTRATIL', quantity: '2' }] }) })).status, 201);
+  const withMaterials = (await (await fetch(`${baseUrl}/api/chamados?pageSize=100&materiais=com`, { headers })).json() as { calls: { id: string; hasMaterials?: boolean }[] }).calls;
+  assert.equal(withMaterials.find((call) => call.id === target.id)?.hasMaterials, true);
+  const without = (await (await fetch(`${baseUrl}/api/chamados?pageSize=100&materiais=sem`, { headers })).json() as { calls: { id: string }[] }).calls;
+  assert.equal(without.some((call) => call.id === target.id), false);
+  const detail = await (await fetch(`${baseUrl}/api/chamados/${target.id}/materiais`, { headers })).json() as { rows: { material: string; isTest: boolean }[] };
+  assert.deepEqual(detail.rows.map((row) => [row.material, row.isTest]), [['PROTETOR EMENDA TERMOCONTRATIL', false]]);
+  await fetch(`${baseUrl}/api/materiais/teste/limpar`, { method: 'POST', headers });
+});
+
 test('OFS collector export updates the daily panel and the OFS status of matching calls', async () => {
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
   const ofsDate = `${today.slice(8, 10)}/${today.slice(5, 7)}/${today.slice(2, 4)}`;

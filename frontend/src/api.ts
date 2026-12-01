@@ -15,7 +15,7 @@ export function isCallClosed(call: { status: CallStatus; ofsStatus?: string | nu
   if (CLOSED_CALL_STATUSES.includes(call.status)) return true;
   return call.status === 'GIGA+' && /^(conclu|finaliz|encerrad|executad)/.test(String(call.ofsStatus || '').normalize('NFD').replace(/[̀-ͯ]/g, '').trim().toLowerCase());
 }
-export type Call = { id: string; orderNumber: string; bdesk: string; officeTrack: string; client: string; type: string; reason: string; region: string; city: string; address?: string; bairro?: string; ofsStatus?: string; olt: string; slotPon: string; status: CallStatus; atrelada?: string; technicianId?: string; technicianName?: string; supervisorName?: string; supportTechnicianId?: string; supportTechnicianName?: string; openedAt: string; eventAt?: string; assignedAt?: string; executedAt?: string | null; result?: string; cancellationReason?: string; cluster?: string; closingReason?: string; closingSubreason?: string; cableType?: string; notes: string; lastObservationAt?: string; pausedAt?: string | null; pauseReason?: string | null; pausedMinutes?: number };
+export type Call = { id: string; orderNumber: string; bdesk: string; officeTrack: string; client: string; type: string; reason: string; region: string; city: string; address?: string; bairro?: string; ofsStatus?: string; olt: string; slotPon: string; status: CallStatus; atrelada?: string; technicianId?: string; technicianName?: string; supervisorName?: string; supportTechnicianId?: string; supportTechnicianName?: string; openedAt: string; eventAt?: string; assignedAt?: string; executedAt?: string | null; result?: string; cancellationReason?: string; cluster?: string; closingReason?: string; closingSubreason?: string; cableType?: string; notes: string; lastObservationAt?: string; hasMaterials?: boolean; pausedAt?: string | null; pauseReason?: string | null; pausedMinutes?: number };
 export type CallObservationAttachment = { id: string; fileName: string; mimeType: string; sizeBytes: number; createdAt: string };
 export type CallObservationAttachmentUpload = Pick<CallObservationAttachment, 'fileName' | 'mimeType' | 'sizeBytes'> & { contentBase64: string };
 export type CallObservationAttachmentContent = CallObservationAttachment & { observationId: string; contentBase64: string };
@@ -44,7 +44,7 @@ export type SystemSettings = { autoRefresh: boolean; refreshIntervalSeconds: num
 export type OltRegionMapping = { olt: string; region: string; defaultRegion?: string };
 export type OltRegionRequest = { id: string; olt: string; source: string; status: 'Pendente' | 'Adicionada' | 'Ignorada'; occurrences: number; firstSeenAt: string; lastSeenAt: string; region?: string };
 export type AppNotification = { id: string; type: 'warning' | 'info'; title: string; detail: string; href: string; count?: number };
-export type CallListQuery = { from?: string; to?: string; teamScope?: boolean; search?: string; region?: string; area?: 'SP' | 'GRU' | 'ALTO_TIETE' | 'ABC'; neighborhood?: string; olt?: string; hasTechnician?: boolean; gigaClosed?: boolean; page?: number; pageSize?: number; sort?: 'openedAt' | 'status' | 'region' | 'technicianName' | 'client' | 'orderNumber'; direction?: 'asc' | 'desc'; };
+export type CallListQuery = { from?: string; to?: string; teamScope?: boolean; search?: string; region?: string; area?: 'SP' | 'GRU' | 'ALTO_TIETE' | 'ABC'; neighborhood?: string; olt?: string; hasTechnician?: boolean; gigaClosed?: boolean; page?: number; pageSize?: number; sort?: 'openedAt' | 'status' | 'region' | 'technicianName' | 'client' | 'orderNumber'; direction?: 'asc' | 'desc'; materials?: 'com' | 'sem'; };
 export type CallListResult = { calls: Call[]; total: number; page: number; pageSize: number; totalPages: number; olts: string[] };
 export type IgpGroup = { orders: number; outliers: number; onTime: number; totalRepairHours: number; outlierPercent: number | null; onTimePercent: number | null; mttrHours: number | null };
 export type IgpArea = 'ALL' | 'SP' | 'GRU' | 'ALTO_TIETE' | 'ABC';
@@ -365,6 +365,7 @@ export const api = {
     if (filters.olt) params.set('olt', filters.olt);
     if (filters.hasTechnician !== undefined) params.set('hasTechnician', String(filters.hasTechnician));
     if (filters.gigaClosed !== undefined) params.set('gigaClosed', String(filters.gigaClosed));
+    if (filters.materials) params.set('materiais', filters.materials);
     if (filters.page) params.set('page', String(filters.page));
     if (filters.pageSize) params.set('pageSize', String(Math.min(Math.max(filters.pageSize, 1), 100)));
     if (filters.sort) params.set('sort', filters.sort);
@@ -438,6 +439,7 @@ export const api = {
   setCallRegion: (id: string, region: string, aplicarOlt: boolean) => request<{ others: number; oltSaved: boolean }>(`/api/chamados/${encodeURIComponent(id)}/regiao`, { method: 'POST', body: JSON.stringify({ region, aplicarOlt }) }),
   jotaH: (pergunta: string, contexto: { pergunta: string; sql?: string }[]) => request<JotaAnswer>('/api/jota-h', { method: 'POST', body: JSON.stringify({ pergunta, contexto }) }),
   jotaFeedback: (logId: string, util: boolean) => request<{ ok: boolean }>(`/api/jota-h/${encodeURIComponent(logId)}/avaliacao`, { method: 'POST', body: JSON.stringify({ util }) }),
+  callMaterials: (callId: string) => request<{ rows: MaterialUsage[]; orderRef: string }>(`/api/chamados/${encodeURIComponent(callId)}/materiais`, {}, { noCache: true }),
   materialCatalog: () => request<{ catalog: { code: string | null; description: string }[] }>('/api/materiais/catalogo'),
   materials: (filters: MaterialFilters, page: number, size = 100) => request<{ rows: MaterialUsage[]; total: number }>(`/api/materiais?${new URLSearchParams({ ...Object.fromEntries(Object.entries(filters).filter(([, value]) => value)), pagina: String(page), tamanho: String(size) })}`, {}, { noCache: true }),
   addMaterials: (linhas: MaterialLine[]) => request<{ rows: MaterialUsage[] }>('/api/materiais', { method: 'POST', body: JSON.stringify({ linhas }) }),

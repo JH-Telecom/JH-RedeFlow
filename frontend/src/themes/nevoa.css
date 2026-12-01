@@ -3344,6 +3344,29 @@
 :where(:root[data-palette="nevoa"]:not([data-theme="dark"])) .mt-test-log time {
     color: #75647a
 }
+:where(:root[data-palette="nevoa"]:not([data-theme="dark"])) .call-materials {
+    border-left: 4px solid #d9a54a
+}
+:where(:root[data-palette="nevoa"]:not([data-theme="dark"])) .call-materials.is-ok {
+    border-left-color: #1a9c6b
+}
+:where(:root[data-palette="nevoa"]:not([data-theme="dark"])) .call-materials header strong {
+    color: var(--ink)
+}
+:where(:root[data-palette="nevoa"]:not([data-theme="dark"])) .call-materials-icon {
+    background: #fff3dc;
+    color: #7a4a00
+}
+:where(:root[data-palette="nevoa"]:not([data-theme="dark"])) .call-materials.is-ok .call-materials-icon {
+    background: #e3f6ec;
+    color: #137a4b
+}
+:where(:root[data-palette="nevoa"]:not([data-theme="dark"])) .call-materials ul {
+    color: var(--ink)
+}
+:where(:root[data-palette="nevoa"]:not([data-theme="dark"])) .call-materials li small {
+    color: #75647a
+}
 /* light · missing-region.css */
 :where(:root[data-palette="nevoa"]:not([data-theme="dark"])) .sr-notice {
     border: 1px solid #b9e4cf;
@@ -4780,6 +4803,14 @@
 }
 :where(:root[data-palette="nevoa"]:not([data-theme="dark"])) .pause-reasons input[type="radio"] {
     accent-color: var(--blue)
+}
+:where(:root[data-palette="nevoa"]:not([data-theme="dark"])) .cq-materials {
+    background: #fff3dc;
+    color: #7a4a00
+}
+:where(:root[data-palette="nevoa"]:not([data-theme="dark"])) .cq-materials.is-ok {
+    background: #e3f6ec;
+    color: #137a4b
 }
 /* light · sla-analysis.css */
 :where(:root[data-palette="nevoa"]:not([data-theme="dark"])) .sa-dates label, :where(:root[data-palette="nevoa"]:not([data-theme="dark"])) .sa-area {
@@ -9486,6 +9517,29 @@
 :where(:root[data-palette="nevoa"][data-theme="dark"]) .mt-test-log time {
     color: #b2adb4
 }
+:where(:root[data-palette="nevoa"][data-theme="dark"]) .call-materials {
+    border-left: 4px solid #d9a54a
+}
+:where(:root[data-palette="nevoa"][data-theme="dark"]) .call-materials.is-ok {
+    border-left-color: #1a9c6b
+}
+:where(:root[data-palette="nevoa"][data-theme="dark"]) .call-materials header strong {
+    color: var(--ink)
+}
+:where(:root[data-palette="nevoa"][data-theme="dark"]) .call-materials-icon {
+    background: #211300;
+    color: #e2ab70
+}
+:where(:root[data-palette="nevoa"][data-theme="dark"]) .call-materials.is-ok .call-materials-icon {
+    background: #031c12;
+    color: #73ce9a
+}
+:where(:root[data-palette="nevoa"][data-theme="dark"]) .call-materials ul {
+    color: var(--ink)
+}
+:where(:root[data-palette="nevoa"][data-theme="dark"]) .call-materials li small {
+    color: #b2adb4
+}
 /* dark · missing-region.css */
 :where(:root[data-palette="nevoa"][data-theme="dark"]) .sr-notice {
     border: 1px solid #104b35;
@@ -10932,6 +10986,14 @@
 }
 :where(:root[data-palette="nevoa"][data-theme="dark"]) .pause-reasons input[type="radio"] {
     accent-color: var(--blue)
+}
+:where(:root[data-palette="nevoa"][data-theme="dark"]) .cq-materials {
+    background: #211300;
+    color: #e2ab70
+}
+:where(:root[data-palette="nevoa"][data-theme="dark"]) .cq-materials.is-ok {
+    background: #031c12;
+    color: #73ce9a
 }
 /* dark · sla-analysis.css */
 :where(:root[data-palette="nevoa"][data-theme="dark"]) .sa-dates label, :where(:root[data-palette="nevoa"][data-theme="dark"]) .sa-area {
