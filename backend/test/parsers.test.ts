@@ -358,6 +358,26 @@ test('does not classify ordinary group conversation as an activation', () => {
   assert.equal(analyzeOperationalMessage('Bom dia, equipe. Reuniao as 14h.').eh_acionamento, false);
 });
 
+// 01/12/2026: mensagens reais do grupo que viraram card so por citar "field"/"NOC" (algumas foram aceitas).
+test('group chat that only mentions field/NOC/BDESK is not a card; short real cards with 2 labeled fields still are', () => {
+  for (const chat of [
+    'Tem um field de ontem!',
+    'Válida o field prfv @53369750212724',
+    '*Geisiane Palombo - COP Redes* feito, FIELDs cancelados',
+    'Essa não é o field que o Robson tá tratando???',
+    'Só validar com noc e enviar a baixa',
+    'esse BDESK-612141565170102 de diadema esta em rota com o JUVERCINO , porem o francinaldo informou aqui que estava atuando pelo Field',
+    'bom dia ! devido a chuva de ontem , iniciamos a sexta com 4 pendencias da data anterior.\nBDESK-611218490080102 ( ferraz ).\nField 12697491 ( ferraz ).',
+    'Referente a minha OS Field Rede se encontra ok\nNecessário técnico casa cliente no local para efetuar troca dos cabo drop',
+  ]) assert.equal(analyzeOperationalMessage(chat).eh_acionamento, false, chat);
+  for (const card of [
+    'MANUTENÇÃO EMERGENCIAL OLT: VIP-SZN-SPO-OHW-02 SLOT:4 PON:0 Bairro: Jundiapeba Cidade: mogi das cruzes Afetados: 128 Aviso criado com sucesso! (231760)',
+    '- OLT: VIP-GRU-4-SPO-ONK-01\n- PLACA/PON: SLOT: 2 PON: 9',
+    '### Registro Corretiva ###\nOFS: ATRIX-438017\nCidade: FERRAZ DE VASCONCELOS - SP\nMotivo abertura: ATENUADO',
+    '⚠️VALIDAR COM NOC TX⚠️\n⚠️ACIONAMENTO DE EVENTO BACKBONE ⚠️\n- *TICKET:* 674758 » SP::RUP::SAO_PAULO_GZ2<>SAO_PAULO_GZ1::METRO::VIP\n- *ABERTO EM:* 05/11/2026 16:56:14\n- *TIPO:* RUPTURA',
+  ]) assert.equal(analyzeOperationalMessage(card).eh_acionamento, true, card);
+});
+
 test('normalizes WuzAPI event string with message data envelope', () => {
   const result = parseIncomingMessage({
     event: 'Message',

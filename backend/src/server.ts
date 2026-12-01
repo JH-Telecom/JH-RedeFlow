@@ -2379,6 +2379,10 @@ async function processActivationMessage(message: WuzApiMessage, groupLog: (decis
   }
 }
 async function processActivationMessageInner(message: WuzApiMessage, groupLog: (decision: string) => void): Promise<ActivationResult> {
+  // Relatorio de encerramento do tecnico ("✅BDESK: ... CAUSA DA FALHA ... TRATATIVA REALIZADA"): nao tem os rotulos de
+  // card, entao e tratado antes do filtro (vai para as notas do chamado do mesmo BDESK).
+  const ownText = message.message?.trim() || '';
+  if (ownText && isClosingReport(ownText)) return closingReportResult(ownText, analyzeOperationalMessage(message), groupLog);
   const analysisMessage = message.message?.trim() && analyzeOperationalMessage(message).eh_acionamento ? message : { ...message, message: message.quotedMessage };
   const fallbackAnalysis = analyzeOperationalMessage(analysisMessage);
   if (!fallbackAnalysis.eh_acionamento) { groupLog(`ignorada, sem sinais de acionamento: "${(analysisMessage.message || '').replace(/\s+/g, ' ').slice(0, 80)}"`); return activationResult(202, { status: 'ignored', reason: 'Mensagem sem sinais de acionamento.' }); }
@@ -2390,7 +2394,15 @@ async function processActivationMessageInner(message: WuzApiMessage, groupLog: (
   const allCalls = await listCalls();
   // Relatorio de encerramento do tecnico (CAUSA DA FALHA, TRATATIVA REALIZADA...): nao e acionamento. Vai para as notas
   // do chamado do mesmo BDESK (19/11/2026: um relatorio desses foi aceito e virou chamado repetido).
-  if (isClosingReport(operationalText)) {
+  if (isClosingReport(operationalText)) return closingReportResult(operationalText, analysis, groupLog, allCalls);
+  const duplicate = findDuplicateCall(activationKeys({ orders: [analysis.office_track, analysis.os_ot, legacyData.officeTrack, legacyData.orderNumber], bdesks: [analysis.bdesk, legacyData.bdesk] }), allCalls);
+  if (duplicate) { void recordIntegrationEvent('card_blocked', true, `OS ja tem o chamado ${duplicate.orderNumber}`, { reason: 'same_call', callId: duplicate.id }).catch(() => undefined); groupLog(`ignorada, ja existe o chamado ${duplicate.orderNumber} (${duplicate.status}) com a mesma OS`); return activationResult(202, { status: 'ignored', reason: 'Ja existe chamado com a mesma OS.', callId: duplicate.id, orderNumber: duplicate.orderNumber, callStatus: duplicate.status }); }
+  return registerActivation(message, analysis, legacyData, operationalText, allCalls, groupLog);
+}
+async function closingReportResult(operationalText: string, analysis: ActivationAnalysis, groupLog: (decision: string) => void, calls?: Call[]): Promise<ActivationResult> {
+  const legacyData = extractOperationalData(operationalText);
+  const allCalls = calls ?? await listCalls();
+  {
     const target = findDuplicateCall(activationKeys({ orders: [], bdesks: [analysis.bdesk, legacyData.bdesk] }), allCalls);
     if (target) {
       const stamp = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).format(new Date());
@@ -2403,8 +2415,9 @@ ${operationalText.trim().slice(0, 2000)}` }, nightRouterActor('relatório do gru
     groupLog(`ignorada, e relatorio de encerramento${target ? ` (anotado no chamado ${target.orderNumber})` : ' (sem chamado com esse BDESK)'}`);
     return activationResult(202, { status: 'ignored', reason: 'Relatorio de encerramento do tecnico.', callId: target?.id ?? null });
   }
-  const duplicate = findDuplicateCall(activationKeys({ orders: [analysis.office_track, analysis.os_ot, legacyData.officeTrack, legacyData.orderNumber], bdesks: [analysis.bdesk, legacyData.bdesk] }), allCalls);
-  if (duplicate) { void recordIntegrationEvent('card_blocked', true, `OS ja tem o chamado ${duplicate.orderNumber}`, { reason: 'same_call', callId: duplicate.id }).catch(() => undefined); groupLog(`ignorada, ja existe o chamado ${duplicate.orderNumber} (${duplicate.status}) com a mesma OS`); return activationResult(202, { status: 'ignored', reason: 'Ja existe chamado com a mesma OS.', callId: duplicate.id, orderNumber: duplicate.orderNumber, callStatus: duplicate.status }); }
+}
+async function registerActivation(message: WuzApiMessage, firstAnalysis: ActivationAnalysis, legacyData: ReturnType<typeof extractOperationalData>, operationalText: string, allCalls: Call[], groupLog: (decision: string) => void): Promise<ActivationResult> {
+  let analysis = firstAnalysis;
   // Endereco pela IA (18/11/2026): OLT sem regiao ou bairro/endereco mal lidos -> a IA le os enderecos dos clientes.
   analysis = await improveAddressWithAi(analysis, allCalls).catch(() => analysis);
   try {

@@ -66,6 +66,22 @@ function classify(text: string, legacy: Record<string, string>) {
   return { type, card };
 }
 
+// Campos rotulados de um card ("OLT:", "SLOT/PON:", "BDESK:", "Afetados:"...). 01/12/2026: conversa do grupo que so
+// cita "field" ou "NOC" ("Tem um field de ontem!", "Válida o field prfv") virava card e chegava a ser aceita. Nos
+// ultimos 30 dias todo card de verdade tinha 2 ou mais destes rotulos e nenhuma conversa tinha 2.
+const CARD_LABELS = [
+  /(?:^|\n)[ \t]*-?[ \t]*(?:BDESK|TICKET)[ \t]*[:=-]/i,
+  /(?:^|\n)[ \t]*-?[ \t]*(?:TAREFA OFFICE TRACK|OFFICE TRACK|OFFICETRACK|OS OT|OS|OFS|ORDEM(?: DE SERVI[CÇ]O)?)[ \t]*[:=-]/i,
+  /(?:^|[\s-])OLT[ \t]*[:=-]/i,
+  /(?:SLOT[ \t]*\/[ \t]*PON|PLACA[ \t]*\/[ \t]*PON)[ \t]*[:=-]/i,
+  /(?:^|\n)[ \t]*-?[ \t]*(?:MOTIVO|TIPO DE FALHA|TIPO|MOTIVO ABERTURA)[ \t]*[:=-]/i,
+  /(?:AFETADOS|AFETA[CÇ][AÃ]O)[ \t]*[:=-]/i,
+];
+export function cardLabelCount(text: string) {
+  const plain = text.replace(/\*/g, '');
+  return CARD_LABELS.filter((pattern) => pattern.test(plain)).length;
+}
+
 // Tecnico informado como "0", "-" ou "**" significa "sem tecnico".
 const technicianValue = (value: string | null) => (value && !/^[0\-–—.]+$/.test(value.trim()) ? value : null);
 
@@ -85,7 +101,9 @@ export function analyzeOperationalMessage(message: WuzApiMessage | string): Acti
     labelValue(text, ['MOTIVO', 'TIPO DE FALHA', 'TIPO']),
     labelValue(text, ['AFETADOS', 'AFETAÇÃO', 'AFETACAO']),
   ].filter(Boolean).length;
-  const isActivation = Boolean(classification.type) || markerCount >= 2;
+  // Antes: so a palavra "field"/"NOC" ja bastava. Agora precisa de 2 campos rotulados (no texto original ou no normalizado).
+  const isActivation = Math.max(cardLabelCount(rawText), cardLabelCount(text)) >= 2;
+  void markerCount;
   const slotValue = labelValue(text, ['SLOT\\s*/\\s*PON', 'PLACA\\s*/\\s*PON']) || legacy.slotPon || null;
   const dataHora = labelValue(text, ['DATA\\s*/\\s*HORA DO EVENTO', 'DATA HORA DO EVENTO', 'DATA\\s*HORA'])
     // Cards de backbone (NOC TX) nao trazem "Data/Hora do Evento": a abertura do ticket ("ABERTO EM") e o evento.
