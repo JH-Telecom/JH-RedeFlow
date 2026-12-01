@@ -1814,6 +1814,89 @@
     color: #5d6b80
 }
 
+/* materials.css */
+:where(:root:not([data-theme="dark"])) .mt-filters label, :where(:root:not([data-theme="dark"])) .mt-form-grid label, :where(:root:not([data-theme="dark"])) .mt-line label {
+    color: #3c4a60
+}
+:where(:root:not([data-theme="dark"])) .mt-filters input, :where(:root:not([data-theme="dark"])) .mt-form-grid input, :where(:root:not([data-theme="dark"])) .mt-line input, :where(:root:not([data-theme="dark"])) .mt-editing input {
+    color: var(--ink)
+}
+:where(:root:not([data-theme="dark"])) .mt-table th {
+    color: #4b5a6e
+}
+:where(:root:not([data-theme="dark"])) .mt-table td {
+    color: var(--ink)
+}
+:where(:root:not([data-theme="dark"])) .mt-table td small {
+    color: #5f6c80
+}
+:where(:root:not([data-theme="dark"])) .mt-muted {
+    color: #5f6c80
+}
+:where(:root:not([data-theme="dark"])) .mt-source {
+    color: #3c4a60
+}
+:where(:root:not([data-theme="dark"])) .mt-source.is-manual {
+    color: #1d4fd7
+}
+:where(:root:not([data-theme="dark"])) .mt-source.is-automatico {
+    color: #137a4b
+}
+:where(:root:not([data-theme="dark"])) .mt-pager {
+    color: #4b5a6e
+}
+:where(:root:not([data-theme="dark"])) .mt-form-head h2 {
+    color: var(--ink)
+}
+:where(:root:not([data-theme="dark"])) .mt-test-banner {
+    color: #6b4300
+}
+:where(:root:not([data-theme="dark"])) .mt-test-banner b {
+    color: #ffffff
+}
+:where(:root:not([data-theme="dark"])) .mt-test-order header strong {
+    color: var(--ink)
+}
+:where(:root:not([data-theme="dark"])) .mt-test-order header small {
+    color: #5f6c80
+}
+:where(:root:not([data-theme="dark"])) .mt-test-bdesk {
+    color: #1d4fd7
+}
+:where(:root:not([data-theme="dark"])) .mt-test-status {
+    color: #4b5a6e
+}
+:where(:root:not([data-theme="dark"])) .mt-test-status.is-ok {
+    color: #137a4b
+}
+:where(:root:not([data-theme="dark"])) .mt-test-simulate h2, :where(:root:not([data-theme="dark"])) .mt-test-log h2 {
+    color: var(--ink)
+}
+:where(:root:not([data-theme="dark"])) .mt-test-simulate textarea {
+    color: var(--ink)
+}
+:where(:root:not([data-theme="dark"])) .mt-result {
+    color: #a52f2f
+}
+:where(:root:not([data-theme="dark"])) .mt-result.is-ok {
+    color: #137a4b
+}
+:where(:root:not([data-theme="dark"])) .mt-test-log > ul > li {
+    color: var(--ink)
+}
+:where(:root:not([data-theme="dark"])) .mt-test-log li.is-ok .mt-log-icon {
+    color: #137a4b
+}
+:where(:root:not([data-theme="dark"])) .mt-test-log li.is-fail .mt-log-icon {
+    color: #b4232c
+}
+:where(:root:not([data-theme="dark"])) .mt-log-details pre {
+    color: #27354d
+}
+:where(:root:not([data-theme="dark"])) .mt-test-log time {
+    color: #5f6c80
+}
+
 /* missing-region.css */
 :where(:root:not([data-theme="dark"])) .sr-notice {
     color: #116b40

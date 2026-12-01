@@ -3227,6 +3227,123 @@
 :where(:root[data-palette="neon"]:not([data-theme="dark"])) .jm-muted {
     color: #646788
 }
+/* light · materials.css */
+:where(:root[data-palette="neon"]:not([data-theme="dark"])) .mt-page .primary-button.compact {
+    box-shadow: none
+}
+:where(:root[data-palette="neon"]:not([data-theme="dark"])) .mt-filters label, :where(:root[data-palette="neon"]:not([data-theme="dark"])) .mt-form-grid label, :where(:root[data-palette="neon"]:not([data-theme="dark"])) .mt-line label {
+    color: #434668
+}
+:where(:root[data-palette="neon"]:not([data-theme="dark"])) .mt-filters input, :where(:root[data-palette="neon"]:not([data-theme="dark"])) .mt-form-grid input, :where(:root[data-palette="neon"]:not([data-theme="dark"])) .mt-line input, :where(:root[data-palette="neon"]:not([data-theme="dark"])) .mt-editing input {
+    border: 1px solid #ced0e6;
+    background: #fff;
+    color: var(--ink)
+}
+:where(:root[data-palette="neon"]:not([data-theme="dark"])) .mt-table th {
+    background: #f5f8fc;
+    color: #535676;
+    border-bottom: 1px solid var(--line)
+}
+:where(:root[data-palette="neon"]:not([data-theme="dark"])) .mt-table td {
+    border-bottom: 1px solid #eef2f7;
+    color: var(--ink)
+}
+:where(:root[data-palette="neon"]:not([data-theme="dark"])) .mt-table td small {
+    color: #656888
+}
+:where(:root[data-palette="neon"]:not([data-theme="dark"])) .mt-table tbody tr:hover td {
+    background: #f8fafc
+}
+:where(:root[data-palette="neon"]:not([data-theme="dark"])) .mt-editing td {
+    background: #f5f8fc
+}
+:where(:root[data-palette="neon"]:not([data-theme="dark"])) .mt-muted {
+    color: #656888
+}
+:where(:root[data-palette="neon"]:not([data-theme="dark"])) .mt-source {
+    background: #eef2f7;
+    color: #434668
+}
+:where(:root[data-palette="neon"]:not([data-theme="dark"])) .mt-source.is-manual {
+    background: #ebeeff;
+    color: #5233e5
+}
+:where(:root[data-palette="neon"]:not([data-theme="dark"])) .mt-source.is-automatico {
+    background: #e3f6ec;
+    color: #137a4b
+}
+:where(:root[data-palette="neon"]:not([data-theme="dark"])) .mt-pager {
+    color: #535676
+}
+:where(:root[data-palette="neon"]:not([data-theme="dark"])) .mt-form {
+    border: 1px solid #cfd4fc
+}
+:where(:root[data-palette="neon"]:not([data-theme="dark"])) .mt-form-head h2 {
+    color: var(--ink)
+}
+:where(:root[data-palette="neon"]:not([data-theme="dark"])) .mt-test-banner {
+    border: 1px dashed #d9a54a;
+    background: #fff8e8;
+    color: #6b4300
+}
+:where(:root[data-palette="neon"]:not([data-theme="dark"])) .mt-test-banner b {
+    background: #8a5300;
+    color: #ffffff
+}
+:where(:root[data-palette="neon"]:not([data-theme="dark"])) .mt-test-order {
+    border-left: 4px solid #ced0e6
+}
+:where(:root[data-palette="neon"]:not([data-theme="dark"])) .mt-test-order.is-filled {
+    border-left-color: #1a9c6b
+}
+:where(:root[data-palette="neon"]:not([data-theme="dark"])) .mt-test-order header strong {
+    color: var(--ink)
+}
+:where(:root[data-palette="neon"]:not([data-theme="dark"])) .mt-test-order header small {
+    color: #656888
+}
+:where(:root[data-palette="neon"]:not([data-theme="dark"])) .mt-test-bdesk {
+    color: #5233e5
+}
+:where(:root[data-palette="neon"]:not([data-theme="dark"])) .mt-test-status {
+    background: #eef2f7;
+    color: #535676
+}
+:where(:root[data-palette="neon"]:not([data-theme="dark"])) .mt-test-status.is-ok {
+    background: #e3f6ec;
+    color: #137a4b
+}
+:where(:root[data-palette="neon"]:not([data-theme="dark"])) .mt-test-simulate h2, :where(:root[data-palette="neon"]:not([data-theme="dark"])) .mt-test-log h2 {
+    color: var(--ink)
+}
+:where(:root[data-palette="neon"]:not([data-theme="dark"])) .mt-test-simulate textarea {
+    border: 1px solid #ced0e6;
+    background: #fff;
+    color: var(--ink)
+}
+:where(:root[data-palette="neon"]:not([data-theme="dark"])) .mt-result {
+    color: #a52f2f
+}
+:where(:root[data-palette="neon"]:not([data-theme="dark"])) .mt-result.is-ok {
+    color: #137a4b
+}
+:where(:root[data-palette="neon"]:not([data-theme="dark"])) .mt-test-log > ul > li {
+    border: 1px solid var(--line);
+    color: var(--ink)
+}
+:where(:root[data-palette="neon"]:not([data-theme="dark"])) .mt-test-log li.is-ok .mt-log-icon {
+    color: #137a4b
+}
+:where(:root[data-palette="neon"]:not([data-theme="dark"])) .mt-test-log li.is-fail .mt-log-icon {
+    color: #b4232c
+}
+:where(:root[data-palette="neon"]:not([data-theme="dark"])) .mt-log-details pre {
+    background: #f2f5f9;
+    color: #2f3056
+}
+:where(:root[data-palette="neon"]:not([data-theme="dark"])) .mt-test-log time {
+    color: #656888
+}
 /* light · missing-region.css */
 :where(:root[data-palette="neon"]:not([data-theme="dark"])) .sr-notice {
     border: 1px solid #b9e4cf;
@@ -9251,6 +9368,123 @@
 }
 :where(:root[data-palette="neon"][data-theme="dark"]) .jm-muted {
     color: #adafba
+}
+/* dark · materials.css */
+:where(:root[data-palette="neon"][data-theme="dark"]) .mt-page .primary-button.compact {
+    box-shadow: none
+}
+:where(:root[data-palette="neon"][data-theme="dark"]) .mt-filters label, :where(:root[data-palette="neon"][data-theme="dark"]) .mt-form-grid label, :where(:root[data-palette="neon"][data-theme="dark"]) .mt-line label {
+    color: #c4c6d2
+}
+:where(:root[data-palette="neon"][data-theme="dark"]) .mt-filters input, :where(:root[data-palette="neon"][data-theme="dark"]) .mt-form-grid input, :where(:root[data-palette="neon"][data-theme="dark"]) .mt-line input, :where(:root[data-palette="neon"][data-theme="dark"]) .mt-editing input {
+    border: 1px solid #3d4058;
+    background: #1a1b24;
+    color: var(--ink)
+}
+:where(:root[data-palette="neon"][data-theme="dark"]) .mt-table th {
+    background: #12131c;
+    color: #b9bbc6;
+    border-bottom: 1px solid var(--line)
+}
+:where(:root[data-palette="neon"][data-theme="dark"]) .mt-table td {
+    border-bottom: 1px solid #343540;
+    color: var(--ink)
+}
+:where(:root[data-palette="neon"][data-theme="dark"]) .mt-table td small {
+    color: #adaeb9
+}
+:where(:root[data-palette="neon"][data-theme="dark"]) .mt-table tbody tr:hover td {
+    background: #14151e
+}
+:where(:root[data-palette="neon"][data-theme="dark"]) .mt-editing td {
+    background: #12131c
+}
+:where(:root[data-palette="neon"][data-theme="dark"]) .mt-muted {
+    color: #adaeb9
+}
+:where(:root[data-palette="neon"][data-theme="dark"]) .mt-source {
+    background: #15161f;
+    color: #c4c6d2
+}
+:where(:root[data-palette="neon"][data-theme="dark"]) .mt-source.is-manual {
+    background: #13142d;
+    color: #a2a8ff
+}
+:where(:root[data-palette="neon"][data-theme="dark"]) .mt-source.is-automatico {
+    background: #031c12;
+    color: #73ce9a
+}
+:where(:root[data-palette="neon"][data-theme="dark"]) .mt-pager {
+    color: #b9bbc6
+}
+:where(:root[data-palette="neon"][data-theme="dark"]) .mt-form {
+    border: 1px solid #383a67
+}
+:where(:root[data-palette="neon"][data-theme="dark"]) .mt-form-head h2 {
+    color: var(--ink)
+}
+:where(:root[data-palette="neon"][data-theme="dark"]) .mt-test-banner {
+    border: 1px dashed #d9a54a;
+    background: #1b1302;
+    color: #dcae76
+}
+:where(:root[data-palette="neon"][data-theme="dark"]) .mt-test-banner b {
+    background: #8a5300;
+    color: #ffffff
+}
+:where(:root[data-palette="neon"][data-theme="dark"]) .mt-test-order {
+    border-left: 4px solid #3d4058
+}
+:where(:root[data-palette="neon"][data-theme="dark"]) .mt-test-order.is-filled {
+    border-left-color: #1a9c6b
+}
+:where(:root[data-palette="neon"][data-theme="dark"]) .mt-test-order header strong {
+    color: var(--ink)
+}
+:where(:root[data-palette="neon"][data-theme="dark"]) .mt-test-order header small {
+    color: #adaeb9
+}
+:where(:root[data-palette="neon"][data-theme="dark"]) .mt-test-bdesk {
+    color: #a2a8ff
+}
+:where(:root[data-palette="neon"][data-theme="dark"]) .mt-test-status {
+    background: #15161f;
+    color: #b9bbc6
+}
+:where(:root[data-palette="neon"][data-theme="dark"]) .mt-test-status.is-ok {
+    background: #031c12;
+    color: #73ce9a
+}
+:where(:root[data-palette="neon"][data-theme="dark"]) .mt-test-simulate h2, :where(:root[data-palette="neon"][data-theme="dark"]) .mt-test-log h2 {
+    color: var(--ink)
+}
+:where(:root[data-palette="neon"][data-theme="dark"]) .mt-test-simulate textarea {
+    border: 1px solid #3d4058;
+    background: #1a1b24;
+    color: var(--ink)
+}
+:where(:root[data-palette="neon"][data-theme="dark"]) .mt-result {
+    color: #ff8c84
+}
+:where(:root[data-palette="neon"][data-theme="dark"]) .mt-result.is-ok {
+    color: #73ce9a
+}
+:where(:root[data-palette="neon"][data-theme="dark"]) .mt-test-log > ul > li {
+    border: 1px solid var(--line);
+    color: var(--ink)
+}
+:where(:root[data-palette="neon"][data-theme="dark"]) .mt-test-log li.is-ok .mt-log-icon {
+    color: #73ce9a
+}
+:where(:root[data-palette="neon"][data-theme="dark"]) .mt-test-log li.is-fail .mt-log-icon {
+    color: #ff8a84
+}
+:where(:root[data-palette="neon"][data-theme="dark"]) .mt-log-details pre {
+    background: #14151f;
+    color: #d4d5e4
+}
+:where(:root[data-palette="neon"][data-theme="dark"]) .mt-test-log time {
+    color: #adaeb9
 }
 /* dark · missing-region.css */
 :where(:root[data-palette="neon"][data-theme="dark"]) .sr-notice {

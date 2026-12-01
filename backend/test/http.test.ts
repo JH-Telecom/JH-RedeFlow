@@ -1090,6 +1090,24 @@ test('accepts a valid jsonData group payload', async () => {
   assert.equal((await response.json() as { status?: string }).status, 'Pendente');
 });
 
+test('materials test: a closing card in the test group fills the test order and never becomes an activation', async () => {
+  const session = await (await fetch(`${baseUrl}/api/auth/login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: 'admin@jhtelecom.com', password: 'RedeFlow@2026' }) })).json() as { token: string };
+  const headers = { 'content-type': 'application/json', authorization: `Bearer ${session.token}` };
+  assert.equal((await fetch(`${baseUrl}/api/materiais/teste/chamados`, { method: 'POST', headers })).status, 201);
+  const card = 'BDESK:\n900101\n\u2705 TÉCNICO: Wesley Ferreira\n\u2705 TRATATIVA :\nlançado cabo\n\u2705 MATERIAIS UTILIZADOS:\n100 metros de cb d 12\n\u2705 CABO MANUSEADO: 12\n\u2705 QUANTIDADE DE FUSÃO:\n6';
+  const body = JSON.stringify({ jsonData: JSON.stringify({ type: 'Message', event: { Info: { ID: 'materials-test-card', Chat: '120363422003961917@g.us', Sender: '551188888888@s.whatsapp.net', IsGroup: true }, Message: { conversation: card } } }) });
+  const response = await fetch(`${baseUrl}/api/integrations/wuzapi/webhook?token=test-webhook-token`, { method: 'POST', headers: { 'content-type': 'application/json' }, body });
+  assert.equal(response.status, 202);
+  assert.equal((await response.json() as { status?: string }).status, 'materials_test');
+  const test = await (await fetch(`${baseUrl}/api/materiais/teste`, { headers })).json() as { usage: { orderRef: string; material: string; quantity: string; isTest: boolean }[] };
+  assert.deepEqual(test.usage.filter((row) => row.orderRef === '900101').map((row) => `${row.quantity} ${row.material} ${row.isTest}`).sort(), ['100 CABO OPTICO TS AS80 12FO true', '6 PROTETOR EMENDA TERMOCONTRATIL true']);
+  const real = await (await fetch(`${baseUrl}/api/materiais?ordem=900101`, { headers })).json() as { total: number };
+  assert.equal(real.total, 0);
+  const pending = await (await fetch(`${baseUrl}/api/acionamentos?status=Pendente`, { headers })).json() as { activations: { originalMessage: string }[] };
+  assert.equal(pending.activations.some((item) => item.originalMessage.includes('900101')), false);
+  assert.equal((await fetch(`${baseUrl}/api/materiais/teste/limpar`, { method: 'POST', headers })).status, 200);
+});
+
 test('OFS collector export updates the daily panel and the OFS status of matching calls', async () => {
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
   const ofsDate = `${today.slice(8, 10)}/${today.slice(5, 7)}/${today.slice(2, 4)}`;

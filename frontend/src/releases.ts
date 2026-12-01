@@ -12,6 +12,7 @@ export const RELEASES: Release[] = [
     id: "2026-12-01",
     label: "01/12",
     items: [
+      { icon: "list", tag: "Novo", title: "Consumo de materiais", text: "A aba CONSUMO REDE EXTERNA da planilha de materiais agora fica no sistema (Operação > Consumo de materiais): lance o que cada técnico usou em cada ordem, filtre e exporte em Excel.", permission: "calls.view" },
       { icon: "list", tag: "Novo", title: "Pausar chamado", text: "Nas filas, o botão Pausar (abaixo do tempo) para o relógio de prazo do chamado com um motivo: curto circuito, aguardando cliente, NOC/Giga, material ou clima. Retomar volta a contar. Relatórios, TME e IGP continuam com o tempo cheio.", permission: "calls.edit" },
     ],
   },

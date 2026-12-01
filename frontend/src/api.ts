@@ -101,6 +101,11 @@ export type JotaAnswer =
   | { kind: 'question'; texto: string; opcoes: string[]; logId?: string | null }
   | { kind: 'refused'; titulo: string; explicacao: string; sql?: string; logId?: string | null }
   | { kind: 'error'; titulo: string; explicacao: string; sql?: string; sugestoes?: string[]; logId?: string | null };
+export type MaterialUsage = { id: string; technician: string; usedOn: string | null; orderRef: string; material: string; materialCode: string | null; quantity: string; quantityValue: number | null; source: 'planilha' | 'manual' | 'automatico'; isTest: boolean; note: string; createdBy: string; createdAt: string };
+export type MaterialLine = { technician: string; usedOn: string | null; orderRef: string; material: string; quantity: string; note?: string };
+export type MaterialTestOrder = { id: string; orderRef: string; technician: string; finishedAt: string; description: string; createdAt: string };
+export type MaterialTestEvent = { id: string; ok: boolean; summary: string; createdAt: string; details: { bdesk?: string; items?: { material: string; quantity: string }[]; method?: string; technician?: string; text?: string } };
+export type MaterialFilters = { de?: string; ate?: string; tecnico?: string; ordem?: string; material?: string };
 export type JotaLogItem = { id: string; at: string; name: string; question: string; title: string; sql: string; error: string; status: string };
 export type JotaPanel = { days: number; total: number; today: number; people: number; errors: number; okRate: number; medianMs: number | null; cached: number; cacheRate: number; byProvider: Record<'groq' | 'gemini' | 'cache' | 'demo', number>; repaired: number; thumbsUp: number; thumbsDown: number; byDay: { day: string; total: number; errors: number }[]; byPerson: { name: string; today: number; total: number; errors: number }[]; errorList: JotaLogItem[]; top: { question: string; count: number; lastAt: string }[]; disliked: JotaLogItem[]; empty: JotaLogItem[]; liked: JotaLogItem[] };
 export type JotaRule = { id: string; text: string; scope: 'todos' | 'lideranca'; active: boolean; author: string; origin: string; createdAt: string; updatedAt: string };
@@ -433,6 +438,16 @@ export const api = {
   setCallRegion: (id: string, region: string, aplicarOlt: boolean) => request<{ others: number; oltSaved: boolean }>(`/api/chamados/${encodeURIComponent(id)}/regiao`, { method: 'POST', body: JSON.stringify({ region, aplicarOlt }) }),
   jotaH: (pergunta: string, contexto: { pergunta: string; sql?: string }[]) => request<JotaAnswer>('/api/jota-h', { method: 'POST', body: JSON.stringify({ pergunta, contexto }) }),
   jotaFeedback: (logId: string, util: boolean) => request<{ ok: boolean }>(`/api/jota-h/${encodeURIComponent(logId)}/avaliacao`, { method: 'POST', body: JSON.stringify({ util }) }),
+  materialCatalog: () => request<{ catalog: { code: string | null; description: string }[] }>('/api/materiais/catalogo'),
+  materials: (filters: MaterialFilters, page: number, size = 100) => request<{ rows: MaterialUsage[]; total: number }>(`/api/materiais?${new URLSearchParams({ ...Object.fromEntries(Object.entries(filters).filter(([, value]) => value)), pagina: String(page), tamanho: String(size) })}`, {}, { noCache: true }),
+  addMaterials: (linhas: MaterialLine[]) => request<{ rows: MaterialUsage[] }>('/api/materiais', { method: 'POST', body: JSON.stringify({ linhas }) }),
+  updateMaterial: (id: string, patch: Partial<MaterialLine>) => request<{ row: MaterialUsage }>(`/api/materiais/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(patch) }),
+  deleteMaterial: (id: string) => request<{ ok: boolean }>(`/api/materiais/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  importMaterials: (linhas: MaterialLine[], substituir: boolean) => request<{ imported: number }>('/api/materiais/importar', { method: 'POST', body: JSON.stringify({ linhas, substituir }) }),
+  materialsTest: () => request<{ orders: MaterialTestOrder[]; usage: MaterialUsage[]; events: MaterialTestEvent[]; testChat: string }>('/api/materiais/teste', {}, { noCache: true }),
+  createMaterialTestOrders: () => request<{ created: number }>('/api/materiais/teste/chamados', { method: 'POST' }),
+  simulateMaterialCard: (texto: string) => request<{ ok: boolean; message: string }>('/api/materiais/teste/card', { method: 'POST', body: JSON.stringify({ texto }) }),
+  clearMaterialTests: () => request<{ ok: boolean }>('/api/materiais/teste/limpar', { method: 'POST' }),
   jotaMonitor: (days: 7 | 30) => request<JotaMonitor>(`/api/jota-h/acompanhamento?dias=${days}`, {}, { noCache: true }),
   jotaCheck: () => request<{ at: string; providers: JotaCheck[] }>('/api/jota-h/verificar', { method: 'POST' }),
   jotaAddRule: (texto: string, escopo: JotaRule['scope'], origem?: string) => request<{ rule: JotaRule }>('/api/jota-h/regras', { method: 'POST', body: JSON.stringify({ texto, escopo, origem }) }),

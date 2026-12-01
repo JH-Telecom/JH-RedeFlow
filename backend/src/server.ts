@@ -45,6 +45,8 @@ import { dueSoonCalls } from './due-soon.js';
 import { extensionVersions, healthChecks, STUCK_REASON_LABEL, stuckOfsCalls } from './integration-health.js';
 import { BELL_WINDOW_MINUTES, nearDeadlineCalls, WHATSAPP_WINDOW_MINUTES, whatsappAlertText } from './sla-alerts.js';
 import { listIntegrationEvents, recordIntegrationEvent } from './store/integration-events.js';
+import { addMaterialUsage, clearMaterialTests, createMaterialTestOrders, deleteAutomaticUsage, deleteMaterialUsage, importMaterialSheet, listMaterialCatalog, listMaterialTestOrders, listMaterialUsage, materialUsageForOrders, updateMaterialUsage } from './store/materials.js';
+import { materialsFromCard } from './materials-card.js';
 import { sendWhatsAppImage, sendWhatsAppText, whatsappConfig } from './integrations/wuzapi/sender.js';
 import { weeklyIgpText } from './weekly-igp.js';
 import { checkLlmProviders, groqModels, llmConfigured, type LlmCheck } from './llm.js';
@@ -2486,6 +2488,12 @@ app.post('/api/integrations/wuzapi/webhook', async (request, response) => {
   const knownNonMessageEvent = ['connected', 'connection', 'presence', 'presence.update', 'receipt', 'message.ack', 'logout'].includes(eventType);
   if (knownNonMessageEvent || (eventType && !knownMessageEvent && !message.message?.trim())) { logWuzApiDecision('ignorado por tipo', { eventType }); return response.status(202).json({ status: 'ignored', reason: 'Evento nao e uma mensagem.' }); }
   if (message.chatId && message.isGroup === true) recordWuzApiGroupSighting(message);
+  // Materiais (TESTE, 01/12/2026): card de baixa no grupo de teste lanca os materiais nos chamados de teste. Vem antes
+  // do filtro de grupos e nao vira acionamento nem nota de chamado real.
+  if (message.isGroup === true && message.chatId === materialsTestChat && message.message?.trim() && isClosingReport(message.message)) {
+    const result = await processMaterialsCard(message.message, true);
+    return response.status(202).json({ status: 'materials_test', ...result });
+  }
   if (!skipWuzapiGroupFilter && activationGroupIds.length && (message.isGroup !== true || !message.chatId || !activationGroupIds.includes(message.chatId))) {
     const reason = message.isGroup !== true
       ? 'Mensagem privada nao autorizada.'
@@ -2505,6 +2513,94 @@ app.post('/api/integrations/wuzapi/webhook', async (request, response) => {
   const result = await processActivationMessage(message, groupLog);
   return response.status(result.status).json(result.body);
 });
+// ---------- Consumo de materiais (01/12/2026): aba CONSUMO REDE EXTERNA da planilha no sistema ----------
+// Ver: quem ve chamados. Lancar/editar: quem edita chamados. Importar a planilha e a automacao em TESTE: quem gerencia.
+const materialsTestChat = process.env.WUZAPI_MATERIALS_TEST_CHAT?.trim() || OLT_NOTICE_TEST_CHAT;
+const materialLine = z.object({ technician: z.string().trim().max(160).default(''), usedOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullish().transform((value) => value || null), orderRef: z.string().trim().max(120).default(''), material: z.string().trim().min(1).max(200), quantity: z.string().trim().max(60).default(''), note: z.string().trim().max(300).optional() });
+const materialsFail = (response: Response, error: unknown, fallback: string) => response.status(500).json({ message: error instanceof Error ? error.message : fallback });
+app.get('/api/materiais/catalogo', auth, requirePermission('calls.view'), async (_request, response) => {
+  try { return response.json({ catalog: await listMaterialCatalog() }); }
+  catch (error) { return materialsFail(response, error, 'Não foi possível carregar o catálogo.'); }
+});
+app.get('/api/materiais', auth, requirePermission('calls.view'), async (request, response) => {
+  const text = (value: unknown) => (typeof value === 'string' && value.trim() ? value.trim().slice(0, 120) : undefined);
+  const date = (value: unknown) => (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : undefined);
+  try { return response.json(await listMaterialUsage({ from: date(request.query.de), to: date(request.query.ate), technician: text(request.query.tecnico), order: text(request.query.ordem), material: text(request.query.material), page: Number(request.query.pagina) || 1, pageSize: Math.min(1000, Number(request.query.tamanho) || 100) })); }
+  catch (error) { return materialsFail(response, error, 'Não foi possível carregar os materiais.'); }
+});
+app.post('/api/materiais', auth, requirePermission('calls.edit'), async (request: AuthRequest, response) => {
+  const parsed = z.object({ linhas: z.array(materialLine).min(1).max(100) }).safeParse(request.body);
+  if (!parsed.success) return response.status(400).json({ message: 'Preencha o material de cada linha.' });
+  try { return response.status(201).json({ rows: await addMaterialUsage(parsed.data.linhas.map((line) => ({ ...line, source: 'manual' as const })), request.authUser!.name) }); }
+  catch (error) { return materialsFail(response, error, 'Não foi possível salvar os materiais.'); }
+});
+app.patch('/api/materiais/:id', auth, requirePermission('calls.edit'), async (request, response) => {
+  const parsed = materialLine.partial().safeParse(request.body);
+  if (!parsed.success) return response.status(400).json({ message: 'Dados inválidos.' });
+  try { const row = await updateMaterialUsage(String(request.params.id), parsed.data); return row ? response.json({ row }) : response.status(404).json({ message: 'Lançamento não encontrado.' }); }
+  catch (error) { return materialsFail(response, error, 'Não foi possível salvar.'); }
+});
+app.delete('/api/materiais/:id', auth, requirePermission('calls.edit'), async (request, response) => {
+  try { return (await deleteMaterialUsage(String(request.params.id))) ? response.json({ ok: true }) : response.status(404).json({ message: 'Lançamento não encontrado.' }); }
+  catch (error) { return materialsFail(response, error, 'Não foi possível excluir.'); }
+});
+app.post('/api/materiais/importar', auth, requirePermission('settings.manage'), async (request: AuthRequest, response) => {
+  const parsed = z.object({ linhas: z.array(materialLine).max(2000), substituir: z.boolean().default(false) }).safeParse(request.body);
+  if (!parsed.success) return response.status(400).json({ message: 'Planilha inválida.' });
+  try { return response.json({ imported: await importMaterialSheet(parsed.data.linhas, parsed.data.substituir, request.authUser!.name) }); }
+  catch (error) { return materialsFail(response, error, 'Não foi possível importar.'); }
+});
+
+// Automacao (TESTE): card de baixa -> BDESK -> chamado de teste -> materiais lancados como "automatico".
+async function processMaterialsCard(text: string, isTest: boolean) {
+  const catalog = await listMaterialCatalog();
+  const { card, items, method } = await materialsFromCard(text, catalog);
+  const excerpt = text.trim().slice(0, 1500);
+  if (!card.bdesk) {
+    await recordIntegrationEvent('materials_test', false, 'Card de baixa sem número de BDESK', { text: excerpt }).catch(() => undefined);
+    return { ok: false, message: 'Card de baixa sem número de BDESK.' };
+  }
+  const order = (await listMaterialTestOrders()).find((item) => item.orderRef === card.bdesk);
+  if (isTest && !order) {
+    await recordIntegrationEvent('materials_test', false, `BDESK ${card.bdesk} não é um chamado de teste`, { bdesk: card.bdesk, items, method, technician: card.technician, text: excerpt }).catch(() => undefined);
+    return { ok: false, message: `BDESK ${card.bdesk} não é um chamado de teste.` };
+  }
+  await deleteAutomaticUsage(card.bdesk, isTest);
+  const rows = await addMaterialUsage(items.map((item) => ({ technician: order?.technician || card.technician || '', usedOn: toOperationalDate(), orderRef: card.bdesk!, material: item.material, quantity: item.quantity, source: 'automatico' as const, note: `Card de baixa (${method === 'ia' ? 'IA' : 'regras'})` })), 'Automação (card de baixa)', isTest);
+  const summary = items.length ? `BDESK ${card.bdesk}: ${items.length} material(is) lançado(s) (${method === 'ia' ? 'IA' : 'regras'})` : `BDESK ${card.bdesk}: card lido, mas nenhum material reconhecido`;
+  await recordIntegrationEvent('materials_test', items.length > 0, summary, { bdesk: card.bdesk, items, method, technician: card.technician, cableFibers: card.cableFibers, fusions: card.fusions, text: excerpt }).catch(() => undefined);
+  console.log(`[Materiais${isTest ? ' TESTE' : ''}] ${summary}`);
+  return { ok: items.length > 0, message: summary, rows: rows.length };
+}
+app.get('/api/materiais/teste', auth, requirePermission('settings.manage'), async (_request, response) => {
+  try {
+    const orders = await listMaterialTestOrders();
+    const usage = await materialUsageForOrders(orders.map((order) => order.orderRef), true);
+    const events = (await listIntegrationEvents(24 * 7, ['materials_test'], { limit: 50 })).map((event) => ({ id: event.id, ok: event.ok, summary: event.summary, createdAt: event.createdAt, details: event.details }));
+    return response.json({ orders, usage, events, testChat: materialsTestChat });
+  } catch (error) { return materialsFail(response, error, 'Não foi possível carregar o teste.'); }
+});
+app.post('/api/materiais/teste/chamados', auth, requirePermission('settings.manage'), async (_request, response) => {
+  try {
+    const created = await createMaterialTestOrders([
+      { orderRef: '900101', technician: 'Wesley Ferreira', description: 'Teste 1 · Rompimento · Rua Macabu, 404' },
+      { orderRef: '900102', technician: 'Juversino Santos Martins', description: 'Teste 2 · Atenuação · Rua Paulista, 776' },
+      { orderRef: '900103', technician: 'Maicon Torres dos Santos', description: 'Teste 3 · CTO sem sinal · Rua Antonio Teles, 61' },
+    ]);
+    return response.status(201).json({ created: created.length });
+  } catch (error) { return materialsFail(response, error, 'Não foi possível criar os chamados de teste.'); }
+});
+app.post('/api/materiais/teste/card', auth, requirePermission('settings.manage'), async (request, response) => {
+  const parsed = z.object({ texto: z.string().trim().min(10).max(5000) }).safeParse(request.body);
+  if (!parsed.success) return response.status(400).json({ message: 'Cole o card de baixa.' });
+  try { return response.json(await processMaterialsCard(parsed.data.texto, true)); }
+  catch (error) { return materialsFail(response, error, 'Não foi possível ler o card.'); }
+});
+app.post('/api/materiais/teste/limpar', auth, requirePermission('settings.manage'), async (_request, response) => {
+  try { await clearMaterialTests(); return response.json({ ok: true }); }
+  catch (error) { return materialsFail(response, error, 'Não foi possível limpar o teste.'); }
+});
+
 app.get('/api/acionamentos', auth, requirePermission('activations.view'), async (request, response) => {
   const status = request.query.status as 'Pendente' | 'Aceito' | 'Recusado' | undefined;
   // Recusados: so os 100 mais recentes, com o nome de quem recusou (historico de recusados).
